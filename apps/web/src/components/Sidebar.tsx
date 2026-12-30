@@ -315,6 +315,7 @@ import {
   SidebarSectionHeader,
   SidebarSectionPlaceholder,
 } from "./sidebar/SidebarListMarkers";
+import { EmberProjectAppsRail } from "../ember/EmberProjectAppsRail";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -1252,6 +1253,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
   const showThreadList = !isSearchingThreads && !showRecentSearches;
+  const [emberRailView, setEmberRailView] = useState<"apps" | "threads">("apps");
   const allThreads = useQuietThreadShells(isSearchingThreads);
   const threads =
     excludedEnvironmentIds.size === 0
@@ -4064,7 +4066,53 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               )}
             </div>
           ) : null}
-          {showThreadList ? (
+          {showThreadList && projects.length > 0 ? (
+            <div className="mb-1 flex items-center gap-1 px-1.5">
+              <div className="inline-flex rounded-lg bg-card/70 p-0.5 text-[10.5px]">
+                <button
+                  type="button"
+                  onClick={() => setEmberRailView("apps")}
+                  className={cn(
+                    "cursor-pointer rounded-md px-2 py-0.5 transition-colors",
+                    emberRailView === "apps"
+                      ? "bg-secondary font-medium text-foreground"
+                      : "text-sidebar-muted-foreground hover:text-sidebar-foreground",
+                  )}
+                >
+                  Apps
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEmberRailView("threads")}
+                  className={cn(
+                    "cursor-pointer rounded-md px-2 py-0.5 transition-colors",
+                    emberRailView === "threads"
+                      ? "bg-secondary font-medium text-foreground"
+                      : "text-sidebar-muted-foreground hover:text-sidebar-foreground",
+                  )}
+                >
+                  All threads
+                </button>
+              </div>
+            </div>
+          ) : null}
+          {showThreadList && emberRailView === "apps" && projects.length > 0 ? (
+            <EmberProjectAppsRail
+              projects={projects}
+              activeThreads={[...pinnedThreads, ...workingThreads, ...activeThreads]}
+              projectDisplayNameByKey={projectDisplayNameByKey}
+              routeThreadKey={routeRowThreadKey}
+              onSelectThread={(ref) => {
+                if (isMobile) setOpenMobile(false);
+                navigateToThread(ref);
+              }}
+              onNewThread={(projectRef) => {
+                if (isMobile) setOpenMobile(false);
+                void handleNewThread(readNewThreadProjectRef(projectRef));
+              }}
+            />
+          ) : null}
+          {showThreadList && (emberRailView === "threads" || projects.length === 0) ? (
             <DndContext
               sensors={dndSensors}
               autoScroll={rowsAtRest ? false : SIDEBAR_AUTO_SCROLL}

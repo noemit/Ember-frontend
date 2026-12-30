@@ -170,17 +170,6 @@ import { useOwnerWindow } from "~/lib/ownerWindow";
 import { visibleClock } from "~/lib/visibleClock";
 import { useThreadHasUnsentDraft } from "../../composerDraftStore";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
-import { EmberThreadBlob } from "../../ember/EmberThreadBlob";
-import type { BallMood } from "../../ember/types";
-
-function emberMoodFromThreadStatus(status: ThreadListStatus): BallMood {
-  if (status === "working" || status === "connecting" || status === "preparing") return "thinking";
-  if (status === "approval" || status === "input" || status === "action" || status === "request") {
-    return "question";
-  }
-  if (status === "failed") return "error";
-  return "idle";
-}
 
 // The fields thread rows show. Provider status pushes refresh `checkedAt`,
 // status and auth on every provider; leaving those out keeps each
@@ -1990,12 +1979,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         >
           {/* `contents` keeps one-line rows a single flex row. */}
           <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
-            <EmberThreadBlob
-              seed={thread.id}
-              size={28}
-              mood={emberMoodFromThreadStatus(status)}
-              className="inline-flex shrink-0 items-center justify-center"
-            />
             {inFolder || !shows("projectIcon") ? null : (
               <span
                 className={cn(
@@ -2225,18 +2208,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             unstyled contents would overflow a fixed height onto the next card. */}
         <div
           className={cn(
-            "relative z-10 flex items-center gap-2.5 px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
+            "relative z-10 px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
             titleGrows ? "min-h-(--sidebar-card-height)" : "h-(--sidebar-card-height)",
           )}
           style={{ "--sidebar-card-height": cardHeight } as CSSProperties}
         >
-          <EmberThreadBlob
-            seed={thread.id}
-            size={40}
-            mood={emberMoodFromThreadStatus(status)}
-            className="inline-flex shrink-0 items-center justify-center"
-          />
-          <div className="min-w-0 flex-1">
           <div
             className={cn(
               "flex min-w-0 gap-1.5",
@@ -2372,7 +2348,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             </div>
           )}
           {metaLine}
-          </div>
         </div>
       </ThreadHoverCardTrigger>
     </li>

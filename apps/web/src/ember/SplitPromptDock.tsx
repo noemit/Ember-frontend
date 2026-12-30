@@ -63,7 +63,7 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
   const { threadPrompts, globalPrompts } = useSavedPrompts(props.threadId);
   const [tab, setTab] = useState<"prompts" | "helpers">("prompts");
   const [scope, setScope] = useState<SavedPromptScope>("thread");
-  const [folded, setFolded] = useState(false);
+  const [folded, setFolded] = useState(true);
   const [busyRunId, setBusyRunId] = useState<RunId | null>(null);
   const [dragRunId, setDragRunId] = useState<RunId | null>(null);
   const [dragOverRunId, setDragOverRunId] = useState<RunId | null>(null);
@@ -212,7 +212,7 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            <span>Queue &amp; Later</span>
+            <span>Queue</span>
             <span className="tabular-nums text-[10.5px] font-normal text-muted-foreground">
               {queued.length} · {totalSaved}
             </span>
@@ -244,6 +244,20 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
               <span className="size-1.5 rounded-full bg-emerald-400" />
             ) : null}
           </button>
+
+          {props.ultraDelegatorMode !== "off" ? (
+            <span
+              className="ml-1 inline-flex h-5 items-center gap-1 rounded-full bg-primary/15 px-2 text-[10px] font-medium text-primary"
+              title={
+                props.ultraDelegatorMode === "ultra-artifact"
+                  ? "Ultra Delegator Mode Engaged (Artifact Only)"
+                  : "Ultra Delegator Mode Engaged"
+              }
+            >
+              <span className="size-1.5 rounded-full bg-primary" />
+              <span>Ultra Delegator Mode Engaged</span>
+            </span>
+          ) : null}
         </div>
 
         <button
