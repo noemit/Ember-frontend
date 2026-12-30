@@ -117,6 +117,8 @@ export interface TimelineRowSharedState {
   onWorktreeSetupWorkLocally: (() => void) | null;
   onOpenWorktreeSetupTerminal: ((terminalId: string) => void) | null;
   workGroupViewState: WorkGroupViewState;
+  emberWorkingExpanded?: boolean;
+  onToggleEmberWorkingExpanded?: () => void;
 }
 
 export interface TimelineRowActivityState {

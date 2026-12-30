@@ -28,6 +28,7 @@ import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
 import {
   applyUltraDelegatorDirective,
   getUltraDelegatorMode,
+  setUltraDelegatorMode,
 } from "../../ember/ultraDelegatorStore";
 import { recordSentPrompt } from "../../ember/promptRatingsStore";
 import { skillReloadRefresh } from "@t3tools/client-runtime/providerSkills";
@@ -1247,7 +1248,14 @@ export function useComposerSend(input: ComposerSendInput) {
     const messageIdForSend = newMessageId();
     const messageCreatedAt = new Date().toISOString();
     const emberThreadKey = activeThread?.id ?? routeThreadKey;
-    const ultraDelegatorMode = getUltraDelegatorMode(emberThreadKey);
+    let ultraDelegatorMode = getUltraDelegatorMode(emberThreadKey);
+    if (ultraDelegatorMode === "off" && draftId !== null) {
+      const draftMode = getUltraDelegatorMode(draftId);
+      if (draftMode !== "off") {
+        ultraDelegatorMode = draftMode;
+        setUltraDelegatorMode(emberThreadKey, draftMode);
+      }
+    }
     if (messageTextForSend.trim().length > 0) {
       recordSentPrompt({
         threadId: emberThreadKey,

@@ -1992,7 +1992,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
             <EmberThreadBlob
               seed={thread.id}
-              size={20}
+              size={28}
               mood={emberMoodFromThreadStatus(status)}
               className="inline-flex shrink-0 items-center justify-center"
             />
@@ -2232,7 +2232,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         >
           <EmberThreadBlob
             seed={thread.id}
-            size={28}
+            size={40}
             mood={emberMoodFromThreadStatus(status)}
             className="inline-flex shrink-0 items-center justify-center"
           />

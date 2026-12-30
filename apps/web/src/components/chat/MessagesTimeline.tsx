@@ -1527,7 +1527,24 @@ const ConversationTimeline = memo(function ConversationTimeline({
       .filter(isVisiblePendingApproval)
       .map((approval) => [approval.requestId, approval]),
   );
+  const [emberWorkingExpanded, setEmberWorkingExpanded] = useState(false);
+  const workingRowIndex = rows.findIndex((row) => row.kind === "working");
+  const visibleRows =
+    workingRowIndex >= 0 && !emberWorkingExpanded
+      ? rows.filter((row, index) => {
+          if (index <= workingRowIndex) return true;
+          return (
+            row.kind !== "work" &&
+            row.kind !== "work-live" &&
+            row.kind !== "work-toggle" &&
+            row.kind !== "thinking"
+          );
+        })
+      : rows;
+
   const sharedState: TimelineRowSharedState = {
+    emberWorkingExpanded,
+    onToggleEmberWorkingExpanded: () => setEmberWorkingExpanded((current) => !current),
     pendingApprovals: pendingApprovalsByRequestId,
     respondingRequestIds,
     canOperateThread,
@@ -1964,7 +1981,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
             ) : null}
             <LegendList<MessagesTimelineRow>
               ref={setTimelineList}
-              data={rows}
+              data={visibleRows}
               extraData={listExtraData}
               keyExtractor={keyExtractor}
               getItemType={getItemType}

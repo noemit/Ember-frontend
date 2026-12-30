@@ -3,6 +3,7 @@ import { NotebookPenIcon as EmberNotebookPenIcon } from "lucide-react";
 import { EmberThreadBlob, emberThreadBlobColor } from "../../ember/EmberThreadBlob";
 import { addSavedPrompt } from "../../ember/savedPromptsStore";
 import { UltraDelegatorControl } from "../../ember/UltraDelegatorControl";
+import { useUltraDelegatorMode } from "../../ember/ultraDelegatorStore";
 import { copySnapshot } from "./copySnapshot";
 import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -5373,7 +5374,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               >
                 <EmberThreadBlob
                   seed={activeThreadId ?? draftId ?? "ember"}
-                  size={24}
+                  size={34}
                   mood={phase === "running" || phase === "connecting" ? "thinking" : "idle"}
                   interactive
                 />
@@ -5658,7 +5659,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     data-chat-composer-footer-controls="true"
                     className={cn("relative flex min-w-0 flex-1 items-center justify-end gap-0.5")}
                   >
-                    <UltraDelegatorControl threadKey={activeThreadId ?? draftId ?? "new"} />
+                    {routeKind === "draft" ? (
+                      <UltraDelegatorControl threadKey={draftId ?? activeThreadId ?? "new"} />
+                    ) : null}
                     {composerControls}
                   </div>
                   <button

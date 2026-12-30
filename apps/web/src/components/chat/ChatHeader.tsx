@@ -327,7 +327,7 @@ export const ChatHeader = memo(function ChatHeader({
       )}
       onContextMenu={handleHeaderContextMenu}
     >
-      <EmberThreadBlob seed={activeThreadId} size={20} interactive />
+      <EmberThreadBlob seed={activeThreadId} size={30} interactive />
       <WorkspaceBreadcrumb
         ariaLabel={gt`Thread breadcrumb`}
         className="flex-1 overflow-clip [overflow-clip-margin:2px]"

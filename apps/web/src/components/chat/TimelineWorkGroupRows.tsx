@@ -38,6 +38,7 @@ import {
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Spinner } from "../ui/spinner";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
+import { EmberThreadBlob } from "../../ember/EmberThreadBlob";
 import { cn } from "~/lib/utils";
 import { textDirection, type TextDirection } from "~/textDirection";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
@@ -401,7 +402,13 @@ export function WorkDisclosure({
 }
 
 export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "working" }> }) {
-  const { onToggleWorkGroup } = use(TimelineRowCtx);
+  const {
+    onToggleWorkGroup,
+    threadRef,
+    routeThreadKey,
+    emberWorkingExpanded = false,
+    onToggleEmberWorkingExpanded,
+  } = use(TimelineRowCtx);
   const { isCompacting, isPreparingWorktree, backgroundWorktreeSetup } =
     use(TimelineRowActivityCtx);
   const compacting = row.compacting === true || isCompacting;
@@ -418,29 +425,43 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     <T>Working...</T>
   );
   const agents = row.agents;
+  const Chevron = emberWorkingExpanded ? ChevronDownIcon : ChevronRightIcon;
   return (
-    <div className="border-b border-border/60 pb-2 pt-1 select-none">
-      <div
-        className={cn(
-          "flex min-w-0 gap-2 text-sm leading-relaxed text-muted-foreground tabular-nums",
-          agents ? "min-h-6 items-center" : "h-6 items-baseline px-1",
-        )}
-      >
+    <div className="pb-2 pt-1 select-none">
+      <div className="flex min-w-0 items-center gap-3 text-sm leading-relaxed text-muted-foreground tabular-nums">
+        <EmberThreadBlob
+          seed={threadRef?.threadId ?? routeThreadKey}
+          size={44}
+          mood="thinking"
+          interactive
+        />
         {agents ? (
           <WorkDisclosure
             label={label}
             expanded={agents.expanded}
             agents={agents}
-            onToggle={() => onToggleWorkGroup(agents.groupId, row.id)}
+            onToggle={() => {
+              onToggleWorkGroup(agents.groupId, row.id);
+              onToggleEmberWorkingExpanded?.();
+            }}
           />
         ) : (
-          <span
-            ref={shimmer ? observeVisibleAnimation : undefined}
-            className="relative shrink-0 overflow-hidden whitespace-nowrap"
+          <button
+            type="button"
+            aria-expanded={emberWorkingExpanded}
+            data-scroll-anchor-ignore
+            onClick={() => onToggleEmberWorkingExpanded?.()}
+            className="flex min-w-0 cursor-pointer select-none items-center gap-1.5 rounded-md px-1 py-0.5 text-sm leading-relaxed text-muted-foreground tabular-nums transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
           >
-            {label}
-            {shimmer ? <ActivityShimmerOverlay>{label}</ActivityShimmerOverlay> : null}
-          </span>
+            <span
+              ref={shimmer ? observeVisibleAnimation : undefined}
+              className="relative shrink-0 overflow-hidden whitespace-nowrap"
+            >
+              {label}
+              {shimmer ? <ActivityShimmerOverlay>{label}</ActivityShimmerOverlay> : null}
+            </span>
+            <Chevron className="size-3.5 shrink-0 opacity-75" />
+          </button>
         )}
         {backgroundWorktreeSetup ? (
           <BackgroundWorktreeSetupChip snapshot={backgroundWorktreeSetup} />
