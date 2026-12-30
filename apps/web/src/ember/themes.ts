@@ -86,7 +86,7 @@ export function readEmberPaletteId(): EmberPaletteId {
   if (raw === "stone" || raw === "clay" || raw === "graphite" || raw === "system") {
     return raw;
   }
-  return "system";
+  return "clay";
 }
 
 export function applyEmberBlobCssVariables(isDark: boolean): void {

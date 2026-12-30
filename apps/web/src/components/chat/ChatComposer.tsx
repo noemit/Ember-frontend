@@ -1,6 +1,6 @@
 import { createStore } from "zustand";
-import { BookmarkIcon as EmberBookmarkIcon } from "lucide-react";
-import { emberThreadBlobColor } from "../../ember/EmberThreadBlob";
+import { NotebookPenIcon as EmberNotebookPenIcon } from "lucide-react";
+import { EmberThreadBlob, emberThreadBlobColor } from "../../ember/EmberThreadBlob";
 import { addSavedPrompt } from "../../ember/savedPromptsStore";
 import { UltraDelegatorControl } from "../../ember/UltraDelegatorControl";
 import { copySnapshot } from "./copySnapshot";
@@ -5366,6 +5366,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               </div>
             ) : null}
 
+            {!isComposerCollapsedMobile ? (
+              <div
+                data-ember-composer-identity="true"
+                className="flex min-w-0 items-center gap-2 px-3.5 pt-2.5 pb-0.5"
+              >
+                <EmberThreadBlob
+                  seed={activeThreadId ?? draftId ?? "ember"}
+                  size={24}
+                  mood={phase === "running" || phase === "connecting" ? "thinking" : "idle"}
+                  interactive
+                />
+                <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground/90">
+                  {activeThread?.title?.trim() || "New thread"}
+                </span>
+              </div>
+            ) : null}
+
             <div
               ref={(node) => {
                 setComposerMenuAnchor(node);
@@ -5377,8 +5394,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               }}
               data-chat-composer-body="true"
               className={cn(
-                "relative px-4 pb-2",
-                "pt-3.5 sm:pt-4",
+                "relative px-3.5 pb-2",
+                "pt-1.5",
                 isComposerCollapsedMobile && "hidden",
               )}
             >
@@ -5658,12 +5675,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       });
                       setPrompt("");
                     }}
-                    title="Save draft for later"
+                    title="Save for later"
                     aria-label="Save for later"
-                    className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-secondary/75 px-2.5 text-xs font-medium text-foreground/90 transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
+                    className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary/80 hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
                   >
-                    <EmberBookmarkIcon className="size-3.5" />
-                    <span className="max-sm:hidden">Later</span>
+                    <EmberNotebookPenIcon className="size-3.5" />
                   </button>
                   <ComposerFooterPrimaryActions
                     // Stop state belongs to one thread; the composer stays mounted across threads.

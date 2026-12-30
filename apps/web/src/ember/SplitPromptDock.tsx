@@ -8,18 +8,15 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   ArrowUpIcon,
-  BookmarkIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   ChevronUpIcon,
   GripVerticalIcon,
   PencilIcon,
-  SparklesIcon,
   Trash2Icon,
-  UsersIcon,
   XIcon,
 } from "lucide-react";
-import { useState, type DragEvent } from "react";
+import { useState, type CSSProperties, type DragEvent } from "react";
 import { useMessages } from "gt-react";
 
 import { useQuietThreadProjection } from "../state/entities";
@@ -27,7 +24,7 @@ import { threadEnvironment } from "../state/threads";
 import { useAtomCommand } from "../state/use-atom-command";
 import type { EditQueuedRunRequest } from "../components/chat/QueuedRunsControl";
 import { cn } from "~/lib/utils";
-import { EmberThreadBlob } from "./EmberThreadBlob";
+import { EmberThreadBlob, emberThreadBlobColor } from "./EmberThreadBlob";
 import {
   addSavedPrompt,
   removeSavedPrompt,
@@ -73,12 +70,8 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
 
   const activeSaved = scope === "global" ? globalPrompts : threadPrompts;
   const totalSaved = threadPrompts.length + globalPrompts.length;
-  const hasHelpers = subagents.length > 0 || props.ultraDelegatorMode !== "off";
-  const hasAnything = queued.length > 0 || totalSaved > 0 || hasHelpers;
-
-  if (!hasAnything) return null;
-
-  const activeTab = tab === "helpers" && !hasHelpers ? "prompts" : tab;
+  const activeTab = tab;
+  const glowColor = emberThreadBlobColor(props.threadId);
 
   const handleMove = async (runId: RunId, beforeRunId: RunId | null) => {
     if (busyRunId !== null) return;
@@ -99,7 +92,6 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
 
   const handleParkQueued = async (runId: RunId, text: string) => {
     if (busyRunId !== null) return;
-    // Save first so a failed cancel never loses text.
     addSavedPrompt({
       scope: "thread",
       threadId: props.threadId,
@@ -172,7 +164,6 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
     const sourceIndex = queued.findIndex((q) => q.run.id === sourceRunId);
     const targetIndex = queued.findIndex((q) => q.run.id === targetRunId);
     if (sourceIndex < 0 || targetIndex < 0) return;
-    // If dragging downward, insert after target (before the item after target, or null for end).
     const beforeRunId =
       sourceIndex < targetIndex ? (queued[targetIndex + 1]?.run.id ?? null) : targetRunId;
     void handleMove(sourceRunId, beforeRunId);
@@ -195,14 +186,18 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
   return (
     <section
       data-ember-split-dock="true"
-      aria-label="Prompt dock"
-      className="mx-auto mb-2 w-full max-w-3xl px-2"
+      data-ember-composer-extras="true"
+      aria-label="Composer trays"
+      style={{ "--composer-glow-color": glowColor } as CSSProperties}
+      className="mx-auto mb-1.5 w-full min-w-0 max-w-(--chat-content-max-width) rounded-xl px-2.5 py-1"
     >
-      <div className="rounded-2xl bg-card/90 p-2 shadow-xs">
-        {/* Quiet single-line dock header */}
-        <div className="flex items-center gap-1 px-1 pb-1.5 text-xs">
+      {/* Ember ComposerShelf single-line tab bar */}
+      <div className="flex min-w-0 items-stretch">
+        <div role="tablist" aria-label="Composer trays" className="flex min-w-0 items-center gap-1">
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === "prompts"}
             onClick={() => {
               if (activeTab === "prompts") setFolded((f) => !f);
               else {
@@ -211,168 +206,165 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
               }
             }}
             className={cn(
-              "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] transition-colors",
-              activeTab === "prompts"
-                ? "bg-secondary/80 font-medium text-foreground"
-                : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground",
+              "relative flex h-7 cursor-pointer items-center gap-1.5 px-2 text-[11.5px] transition-colors",
+              activeTab === "prompts" && !folded
+                ? "font-medium text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-px after:bg-foreground/60"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
-            <BookmarkIcon className="size-3 opacity-75" />
-            <span>Prompts</span>
-            <span className="tabular-nums text-[10.5px] text-muted-foreground">
+            <span>Queue &amp; Later</span>
+            <span className="tabular-nums text-[10.5px] font-normal text-muted-foreground">
               {queued.length} · {totalSaved}
             </span>
           </button>
 
-          {hasHelpers ? (
-            <button
-              type="button"
-              onClick={() => {
-                if (activeTab === "helpers") setFolded((f) => !f);
-                else {
-                  setTab("helpers");
-                  setFolded(false);
-                }
-              }}
-              className={cn(
-                "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] transition-colors",
-                activeTab === "helpers"
-                  ? "bg-secondary/80 font-medium text-foreground"
-                  : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground",
-              )}
-            >
-              <UsersIcon className="size-3 opacity-75" />
-              <span>Helpers</span>
-              <span className="tabular-nums text-[10.5px] text-muted-foreground">
-                {subagents.length}
-              </span>
-              {subagents.some((s) => s.status === "running") ? (
-                <span className="size-1.5 rounded-full bg-emerald-400" />
-              ) : null}
-            </button>
-          ) : null}
-
           <button
             type="button"
-            onClick={() => setFolded((f) => !f)}
-            aria-label={folded ? "Expand prompt dock" : "Collapse prompt dock"}
-            className="ml-auto inline-flex size-6 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground"
+            role="tab"
+            aria-selected={activeTab === "helpers"}
+            onClick={() => {
+              if (activeTab === "helpers") setFolded((f) => !f);
+              else {
+                setTab("helpers");
+                setFolded(false);
+              }
+            }}
+            className={cn(
+              "relative flex h-7 cursor-pointer items-center gap-1.5 px-2 text-[11.5px] transition-colors",
+              activeTab === "helpers" && !folded
+                ? "font-medium text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-px after:bg-foreground/60"
+                : "text-muted-foreground hover:text-foreground",
+            )}
           >
-            {folded ? <ChevronRightIcon className="size-3.5" /> : <ChevronDownIcon className="size-3.5" />}
+            <span>Helpers</span>
+            <span className="tabular-nums text-[10.5px] font-normal text-muted-foreground">
+              {subagents.length}
+            </span>
+            {subagents.some((s) => s.status === "running") ? (
+              <span className="size-1.5 rounded-full bg-emerald-400" />
+            ) : null}
           </button>
         </div>
 
-        {folded ? null : activeTab === "helpers" ? (
-          <div className="grid gap-1.5 px-1 pt-1">
-            {subagents.length === 0 ? (
-              <div className="flex items-center gap-2 rounded-xl bg-background/60 px-3 py-2.5 text-xs text-muted-foreground">
-                <SparklesIcon className="size-3.5 text-amber-400" />
-                <span>
-                  Ultra Delegator is active — delegated background helpers will appear here as they spin up.
-                </span>
+        <button
+          type="button"
+          onClick={() => setFolded((f) => !f)}
+          aria-label={folded ? "Show trays" : "Fold trays"}
+          className="ml-auto flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground"
+        >
+          {folded ? <ChevronRightIcon className="size-3.5" /> : <ChevronDownIcon className="size-3.5" />}
+        </button>
+      </div>
+
+      {folded ? null : activeTab === "helpers" ? (
+        <div className="flex flex-col divide-y divide-foreground/6 pt-1 pb-0.5">
+          {subagents.length === 0 ? (
+            <div className="px-2 py-2 text-[11.5px] text-muted-foreground">
+              No active helpers yet.
+            </div>
+          ) : (
+            subagents.map((sub) => {
+              const running = sub.status === "running";
+              const childId = sub.threadId;
+              return (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => {
+                    if (childId) props.onOpenThread(childId, props.environmentId);
+                  }}
+                  disabled={!childId}
+                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-foreground/5 disabled:cursor-default"
+                >
+                  <EmberThreadBlob
+                    seed={childId ?? sub.id}
+                    size={22}
+                    mood={running ? "thinking" : "idle"}
+                  />
+                  <span className="min-w-0 flex-1 truncate text-[12.5px] text-foreground">
+                    {sub.title || "Helper"}
+                  </span>
+                  <span className="text-[10.5px] text-muted-foreground">
+                    {running ? "running" : sub.status}
+                  </span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      ) : (
+        /* Flat, borderless 2-column Ember tray split */
+        <div className="grid grid-cols-1 gap-2 pt-1.5 pb-1 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-foreground/8">
+          {/* LEFT: Queue */}
+          <div className="flex min-w-0 flex-col sm:pr-2.5">
+            <div className="flex items-center justify-between px-1.5 pb-1 text-[10.5px] font-medium tracking-wide text-muted-foreground">
+              <span>Queue</span>
+              <span className="tabular-nums font-normal opacity-75">{queued.length}</span>
+            </div>
+            {queued.length === 0 ? (
+              <div className="px-1.5 py-2 text-[11.5px] text-muted-foreground/65">
+                Queue is empty
               </div>
             ) : (
-              subagents.map((sub) => {
-                const running = sub.status === "running";
-                const childId = sub.threadId;
-                return (
-                  <button
-                    key={sub.id}
-                    type="button"
-                    onClick={() => {
-                      if (childId) props.onOpenThread(childId, props.environmentId);
-                    }}
-                    disabled={!childId}
-                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl bg-background/70 px-2.5 py-2 text-left transition-colors hover:bg-secondary/70 disabled:cursor-default"
-                  >
-                    <EmberThreadBlob
-                      seed={childId ?? sub.id}
-                      size={20}
-                      mood={running ? "thinking" : "idle"}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs font-medium text-foreground">
-                        {sub.title || "Helper agent"}
-                      </div>
-                      <div className="truncate text-[10.5px] text-muted-foreground">
-                        {sub.status}
-                        {sub.model ? ` · ${sub.model}` : ""}
-                      </div>
-                    </div>
-                    <span
+              <div className="flex max-h-40 flex-col divide-y divide-foreground/5 overflow-y-auto">
+                {queued.map((entry, index) => {
+                  const runId = entry.run.id;
+                  const moves = queuedRunMoves(queued, index, messages);
+                  const upMove = moves.find((m) => m.id === "moveUp");
+                  const downMove = moves.find((m) => m.id === "moveDown");
+                  const isEditing = props.editingRunId === runId;
+                  const isBusy = busyRunId === runId;
+                  return (
+                    <div
+                      key={runId}
+                      draggable={props.canOperateThread && queued.length > 1 && !isEditing}
+                      onDragStart={() => setDragRunId(runId)}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (dragOverRunId !== runId) setDragOverRunId(runId);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverRunId === runId) setDragOverRunId(null);
+                      }}
+                      onDrop={(e) => handleDropOnRow(runId, e)}
+                      onDragEnd={() => {
+                        setDragRunId(null);
+                        setDragOverRunId(null);
+                      }}
                       className={cn(
-                        "rounded-full px-2 py-0.5 text-[10px] font-medium",
-                        running
-                          ? "bg-emerald-500/15 text-emerald-400"
-                          : "bg-secondary text-muted-foreground",
+                        "group/row flex min-w-0 items-start gap-1.5 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-foreground/5",
+                        dragOverRunId === runId && "bg-primary/10",
+                        isEditing && "bg-primary/10",
                       )}
                     >
-                      {running ? "running" : sub.status}
-                    </span>
-                  </button>
-                );
-              })
-            )}
-          </div>
-        ) : (
-          /* Direction 2: Split Prompt Dock — Queue (left) + For Later (right) */
-          <div className="grid grid-cols-1 gap-2 pt-0.5 sm:grid-cols-2">
-            {/* LEFT: Queue */}
-            <div className="flex min-w-0 flex-col gap-1.5 rounded-xl bg-background/60 p-2">
-              <div className="flex items-center justify-between px-1 text-[11px] font-medium text-muted-foreground">
-                <span>Queue ({queued.length})</span>
-                <span className="text-[10px] font-normal">Drag or ↑↓ · park →</span>
-              </div>
-              {queued.length === 0 ? (
-                <div className="px-1 py-3 text-[11px] text-muted-foreground/80">
-                  No prompts queued. Send while busy or pull one from For later.
-                </div>
-              ) : (
-                <div className="flex max-h-44 flex-col gap-1.5 overflow-y-auto pr-0.5">
-                  {queued.map((entry, index) => {
-                    const runId = entry.run.id;
-                    const moves = queuedRunMoves(queued, index, messages);
-                    const upMove = moves.find((m) => m.id === "moveUp");
-                    const downMove = moves.find((m) => m.id === "moveDown");
-                    const isEditing = props.editingRunId === runId;
-                    const isBusy = busyRunId === runId;
-                    return (
-                      <div
-                        key={runId}
-                        draggable={props.canOperateThread && queued.length > 1 && !isEditing}
-                        onDragStart={() => setDragRunId(runId)}
-                        onDragOver={(e) => {
-                          e.preventDefault();
-                          if (dragOverRunId !== runId) setDragOverRunId(runId);
-                        }}
-                        onDragLeave={() => {
-                          if (dragOverRunId === runId) setDragOverRunId(null);
-                        }}
-                        onDrop={(e) => handleDropOnRow(runId, e)}
-                        onDragEnd={() => {
-                          setDragRunId(null);
-                          setDragOverRunId(null);
-                        }}
-                        className={cn(
-                          "group/qcard flex items-start gap-1.5 rounded-lg bg-card/90 p-2 transition-colors",
-                          dragOverRunId === runId && "ring-2 ring-primary/50",
-                          isEditing && "ring-1 ring-primary/40",
-                        )}
+                      <span
+                        className="mt-1 cursor-grab text-muted-foreground/45 opacity-0 transition-opacity group-hover/row:opacity-100 hover:text-foreground"
+                        title="Drag to reorder"
                       >
-                        <span
-                          className="mt-0.5 cursor-grab text-muted-foreground/60 hover:text-foreground"
-                          title="Drag to reorder"
+                        <GripVerticalIcon className="size-3" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            props.onEditQueuedRun({
+                              runId,
+                              messageId: entry.run.userMessageId,
+                              text: entry.text,
+                              attachments: entry.attachments,
+                            })
+                          }
+                          className="w-full cursor-pointer text-left text-[12.5px] leading-snug text-foreground"
                         >
-                          <GripVerticalIcon className="size-3.5" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="line-clamp-2 whitespace-pre-wrap text-xs text-foreground">
+                          <span className="line-clamp-2 whitespace-pre-wrap [overflow-wrap:anywhere]">
                             {entry.text || `${entry.attachments.length} attachment(s)`}
-                          </p>
-                          <div className="mt-1 flex items-center gap-1">
-                            <span className="mr-auto font-mono text-[10px] text-muted-foreground">
-                              #{index + 1}
-                            </span>
+                          </span>
+                        </button>
+                        <div className="mt-0.5 flex items-center gap-0.5">
+                          <span className="mr-auto font-mono text-[10px] text-muted-foreground/70">
+                            #{index + 1}
+                          </span>
+                          <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 max-sm:opacity-100">
                             {queued.length > 1 ? (
                               <>
                                 <button
@@ -384,9 +376,9 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
                                     }
                                   }}
                                   title="Move up"
-                                  className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-30"
+                                  className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-foreground/10 hover:text-foreground disabled:opacity-25"
                                 >
-                                  <ChevronUpIcon className="size-3.5" />
+                                  <ChevronUpIcon className="size-3" />
                                 </button>
                                 <button
                                   type="button"
@@ -397,9 +389,9 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
                                     }
                                   }}
                                   title="Move down"
-                                  className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-30"
+                                  className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-foreground/10 hover:text-foreground disabled:opacity-25"
                                 >
-                                  <ChevronDownIcon className="size-3.5" />
+                                  <ChevronDownIcon className="size-3" />
                                 </button>
                               </>
                             ) : null}
@@ -408,32 +400,16 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
                               disabled={isBusy}
                               onClick={() => void handleSendNow(runId)}
                               title="Send now"
-                              className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-30"
+                              className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-foreground/10 hover:text-foreground disabled:opacity-25"
                             >
                               <ArrowUpIcon className="size-3" />
                             </button>
                             <button
                               type="button"
-                              disabled={isBusy}
-                              onClick={() =>
-                                props.onEditQueuedRun({
-                                  runId,
-                                  messageId: entry.run.userMessageId,
-                                  text: entry.text,
-                                  attachments: entry.attachments,
-                                })
-                              }
-                              title="Edit in composer"
-                              className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-30"
-                            >
-                              <PencilIcon className="size-3" />
-                            </button>
-                            <button
-                              type="button"
                               disabled={isBusy || !entry.text.trim()}
                               onClick={() => void handleParkQueued(runId, entry.text)}
-                              title="Save for later and remove from queue"
-                              className="inline-flex h-5 cursor-pointer items-center gap-0.5 rounded-md bg-secondary/70 px-1.5 text-[10px] font-medium text-foreground/90 transition-colors hover:bg-secondary disabled:opacity-30"
+                              title="Move to For later"
+                              className="inline-flex h-5 cursor-pointer items-center gap-0.5 rounded px-1.5 text-[10.5px] text-muted-foreground hover:bg-foreground/10 hover:text-foreground disabled:opacity-25"
                             >
                               <span>Later</span>
                               <ArrowRightIcon className="size-2.5" />
@@ -443,99 +419,106 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
                               disabled={isBusy}
                               onClick={() => void handleCancelQueued(runId)}
                               title="Remove from queue"
-                              className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-destructive/15 hover:text-destructive disabled:opacity-30"
+                              className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-destructive/15 hover:text-destructive disabled:opacity-25"
                             >
                               <XIcon className="size-3" />
                             </button>
                           </div>
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* RIGHT: For Later */}
-            <div className="flex min-w-0 flex-col gap-1.5 rounded-xl bg-background/60 p-2">
-              <div className="flex items-center justify-between px-1 text-[11px] font-medium text-muted-foreground">
-                <span>For later ({activeSaved.length})</span>
-                <div className="inline-flex rounded-md bg-card/80 p-0.5 text-[10px]">
-                  <button
-                    type="button"
-                    onClick={() => setScope("thread")}
-                    className={cn(
-                      "cursor-pointer rounded px-1.5 py-0.5 transition-colors",
-                      scope === "thread"
-                        ? "bg-secondary font-medium text-foreground"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    Thread ({threadPrompts.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setScope("global")}
-                    className={cn(
-                      "cursor-pointer rounded px-1.5 py-0.5 transition-colors",
-                      scope === "global"
-                        ? "bg-secondary font-medium text-foreground"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    Global ({globalPrompts.length})
-                  </button>
-                </div>
-              </div>
-              {activeSaved.length === 0 ? (
-                <div className="px-1 py-3 text-[11px] text-muted-foreground/80">
-                  Nothing saved yet — click <b>Save for later</b> next to Send or park a queued prompt.
-                </div>
-              ) : (
-                <div className="flex max-h-44 flex-col gap-1.5 overflow-y-auto pr-0.5">
-                  {activeSaved.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex flex-col gap-1 rounded-lg bg-card/90 p-2"
-                    >
-                      <p className="line-clamp-2 whitespace-pre-wrap text-xs text-foreground">
-                        {item.text}
-                      </p>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => handleQueueSaved(item)}
-                          title="Send / queue this prompt"
-                          className="inline-flex h-5 cursor-pointer items-center gap-0.5 rounded-md bg-secondary/80 px-1.5 text-[10px] font-medium text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
-                        >
-                          <ArrowLeftIcon className="size-2.5" />
-                          <span>Queue</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleEditSaved(item)}
-                          title="Load into composer"
-                          className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground"
-                        >
-                          <PencilIcon className="size-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeSavedPrompt(item.id)}
-                          title="Delete saved prompt"
-                          className="ml-auto inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
-                        >
-                          <Trash2Icon className="size-3" />
-                        </button>
-                      </div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        )}
-      </div>
+
+          {/* RIGHT: For Later */}
+          <div className="flex min-w-0 flex-col sm:pl-2.5">
+            <div className="flex items-center justify-between px-1.5 pb-1 text-[10.5px] font-medium tracking-wide text-muted-foreground">
+              <span>For later</span>
+              <div className="inline-flex items-center gap-1.5 text-[10.5px] font-normal">
+                <button
+                  type="button"
+                  onClick={() => setScope("thread")}
+                  className={cn(
+                    "cursor-pointer transition-colors",
+                    scope === "thread"
+                      ? "font-medium text-foreground"
+                      : "text-muted-foreground/75 hover:text-foreground",
+                  )}
+                >
+                  Thread {threadPrompts.length > 0 ? threadPrompts.length : ""}
+                </button>
+                <span className="opacity-35">·</span>
+                <button
+                  type="button"
+                  onClick={() => setScope("global")}
+                  className={cn(
+                    "cursor-pointer transition-colors",
+                    scope === "global"
+                      ? "font-medium text-foreground"
+                      : "text-muted-foreground/75 hover:text-foreground",
+                  )}
+                >
+                  Global {globalPrompts.length > 0 ? globalPrompts.length : ""}
+                </button>
+              </div>
+            </div>
+            {activeSaved.length === 0 ? (
+              <div className="px-1.5 py-2 text-[11.5px] text-muted-foreground/65">
+                No saved prompts
+              </div>
+            ) : (
+              <div className="flex max-h-40 flex-col divide-y divide-foreground/5 overflow-y-auto">
+                {activeSaved.map((item) => (
+                  <div
+                    key={item.id}
+                    className="group/row flex min-w-0 flex-col gap-0.5 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-foreground/5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleEditSaved(item)}
+                      className="w-full cursor-pointer text-left text-[12.5px] leading-snug text-foreground"
+                    >
+                      <span className="line-clamp-2 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                        {item.text}
+                      </span>
+                    </button>
+                    <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 max-sm:opacity-100">
+                      <button
+                        type="button"
+                        onClick={() => handleQueueSaved(item)}
+                        title="Send / queue this prompt"
+                        className="inline-flex h-5 cursor-pointer items-center gap-0.5 rounded px-1.5 text-[10.5px] text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+                      >
+                        <ArrowLeftIcon className="size-2.5" />
+                        <span>Queue</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleEditSaved(item)}
+                        title="Edit in composer"
+                        className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+                      >
+                        <PencilIcon className="size-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeSavedPrompt(item.id)}
+                        title="Delete"
+                        className="ml-auto inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
+                      >
+                        <Trash2Icon className="size-3" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
