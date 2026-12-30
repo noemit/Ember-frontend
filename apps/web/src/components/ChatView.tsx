@@ -432,6 +432,8 @@ import {
   shouldShowThreadErrorBanner,
 } from "./chat/ThreadErrorBanner";
 import { QueuedRunsControl, type QueuedRunsControlHandle } from "./chat/QueuedRunsControl";
+import { SplitPromptDock } from "../ember/SplitPromptDock";
+import { useUltraDelegatorMode } from "../ember/ultraDelegatorStore";
 import { useThreadLinkedPullRequest } from "./pullRequest/useThreadLinkedPullRequest";
 import { useProactivePanels } from "../hooks/useProactivePanels";
 import { useIncrementalTimelineEntries } from "../hooks/useIncrementalTimelineEntries";
@@ -3891,6 +3893,7 @@ export default function ChatView(props: ChatViewProps) {
       : undefined) ??
     steerShortcuts[0] ??
     null;
+  const ultraDelegatorMode = useUltraDelegatorMode(activeThread?.id ?? routeThreadKey);
   const queuedRunsControl =
     isServerThread && activeThread ? (
       <>
@@ -4019,7 +4022,7 @@ export default function ChatView(props: ChatViewProps) {
             onFileOpen={openFileAttachmentStable}
           />
         ) : null}
-        {hasQueuedTurns ? queuedRunsControl : null}
+        {hasQueuedTurns && !isServerThread ? queuedRunsControl : null}
         {missingWorkspace !== null && activeThreadRef !== null ? (
           <MissingWorkspaceWarning
             thread={activeThreadRef}
@@ -4549,6 +4552,31 @@ export default function ChatView(props: ChatViewProps) {
                                     />
                                   ) : null
                                 }
+                              />
+                            ) : null}
+                            {isServerThread && activeThread && composerMounted ? (
+                              <SplitPromptDock
+                                environmentId={activeThread.environmentId}
+                                threadId={activeThread.id}
+                                canOperateThread={canOperateThread}
+                                editingRunId={queuedRunEdit.editingRunId}
+                                ultraDelegatorMode={ultraDelegatorMode}
+                                onEditQueuedRun={queuedRunEdit.beginEdit}
+                                onLoadIntoComposer={(text) => {
+                                  useComposerDraftStore
+                                    .getState()
+                                    .setPrompt(composerDraftTarget, text);
+                                  composerRef.current?.focusAt(text.length);
+                                }}
+                                onQueueSavedPrompt={(text) => {
+                                  useComposerDraftStore
+                                    .getState()
+                                    .setPrompt(composerDraftTarget, text);
+                                  queueMicrotask(() => {
+                                    void onComposerSendStable();
+                                  });
+                                }}
+                                onOpenThread={onOpenRelatedThreadStable}
                               />
                             ) : null}
                             {!composerMounted ? null : (

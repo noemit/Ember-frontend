@@ -1,6 +1,12 @@
-// The production icon, as GitHub shows the T3 Code app, whatever this build's channel.
-import appIconUrl from "../../../../assets/prod/t3-black-web-apple-touch-180.png";
+import { EmberThreadBlob } from "../ember/EmberThreadBlob";
 
 export function T3AppIcon(props: { readonly className?: string }) {
-  return <img src={appIconUrl} alt="" className={props.className} />;
+  return (
+    <EmberThreadBlob
+      seed="ember-app-icon"
+      size={22}
+      interactive={false}
+      {...(props.className ? { className: props.className } : {})}
+    />
+  );
 }

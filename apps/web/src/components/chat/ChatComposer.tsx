@@ -1,4 +1,8 @@
 import { createStore } from "zustand";
+import { BookmarkIcon as EmberBookmarkIcon } from "lucide-react";
+import { emberThreadBlobColor } from "../../ember/EmberThreadBlob";
+import { addSavedPrompt } from "../../ember/savedPromptsStore";
+import { UltraDelegatorControl } from "../../ember/UltraDelegatorControl";
 import { copySnapshot } from "./copySnapshot";
 import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -5201,6 +5205,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }}
       className="mx-auto w-full min-w-0 max-w-(--chat-content-max-width)"
       data-chat-composer-form="true"
+      style={
+        {
+          "--composer-glow-color": emberThreadBlobColor(activeThreadId ?? draftId ?? "ember"),
+        } as React.CSSProperties
+      }
       {...threadContextDropTargetProps()}
     >
       {dictationPill === null || composerSuggestionsVisible ? null : dictationPillHost ? (
@@ -5632,8 +5641,30 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     data-chat-composer-footer-controls="true"
                     className={cn("relative flex min-w-0 flex-1 items-center justify-end gap-0.5")}
                   >
+                    <UltraDelegatorControl threadKey={activeThreadId ?? draftId ?? "new"} />
                     {composerControls}
                   </div>
+                  <button
+                    type="button"
+                    disabled={!promptRef.current.trim()}
+                    onPointerDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      const currentText = promptRef.current.trim();
+                      if (!currentText) return;
+                      addSavedPrompt({
+                        scope: activeThreadId ? "thread" : "global",
+                        threadId: activeThreadId ?? null,
+                        text: currentText,
+                      });
+                      setPrompt("");
+                    }}
+                    title="Save draft for later"
+                    aria-label="Save for later"
+                    className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-secondary/75 px-2.5 text-xs font-medium text-foreground/90 transition-colors hover:bg-secondary disabled:pointer-events-none disabled:opacity-40"
+                  >
+                    <EmberBookmarkIcon className="size-3.5" />
+                    <span className="max-sm:hidden">Later</span>
+                  </button>
                   <ComposerFooterPrimaryActions
                     // Stop state belongs to one thread; the composer stays mounted across threads.
                     key={`${environmentId}:${activeThreadId ?? "new"}`}

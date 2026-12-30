@@ -1,0 +1,400 @@
+.blob {
+  position: relative;
+  display: inline-block;
+  flex: none;
+}
+
+.blob svg {
+  display: block;
+}
+
+.blob .blob-body,
+.blob .blob-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/*
+ * Unknown: the host has not said whether this session is idle or working. It draws as neither —
+ * desaturated and half-lit, with no motion of its own — so it cannot be mistaken for an idle blob
+ * that has simply settled, and a rail full of unanswered hosts is visibly different from a quiet one.
+ */
+.blob[data-mood='unknown'] {
+  opacity: 0.55;
+  filter: grayscale(0.9);
+}
+
+.blob[data-mood='unknown'] * {
+  animation-play-state: paused !important;
+}
+
+/*
+ * Buddy's hop/flip wrappers are DOM elements, so their transforms are composited instead of
+ * repainting the SVG every frame. They fill the slot and rotate about its centre, which is where
+ * the SVG's viewBox centre lands, so body and eyes stay locked as before.
+ */
+.blob .blob-hop,
+.blob .blob-flip {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 50%;
+}
+
+/* Decision badges stay separate from the moving body. */
+.blob .blob-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.blob .blob-eyes .blob-pupil {
+  transition: transform 90ms linear;
+}
+
+/* Thinking has weight: lean, gather, spring up into a new idea, then settle. */
+.blob-buddy[data-mood='thinking'] .blob-hop {
+  transform: rotate(-6deg);
+  animation: buddy-ponder 4.8s ease-in-out infinite;
+}
+.blob-buddy[data-mood='thinking'] .buddy-gaze {
+  transform: translate(-2px, -4px);
+  animation: buddy-gaze 4.8s ease-in-out infinite;
+  animation-delay: var(--buddy-thought-delay);
+}
+.blob-buddy[data-mood='thinking'] .blob-eyes {
+  animation: buddy-concentrate 4.8s ease-in-out infinite;
+}
+/* Direct pointer input owns the gaze; pondering body motion can continue. */
+.blob-buddy[data-pupil-tracking] .buddy-gaze { animation: none; transform: none; }
+@keyframes buddy-ponder {
+  0%, 100% { transform: rotate(-9deg) translate(-2%, 0) scale(1.03, .97); }
+  20% { transform: rotate(-12deg) translate(-3%, -5%) scale(.96, 1.06); }
+  40% { transform: rotate(0) translateY(2%) scale(1.1, .9); }
+  60% { transform: rotate(11deg) translate(3%, -7%) scale(.96, 1.08); }
+  80% { transform: rotate(6deg) translate(1%, -3%) scale(1); }
+}
+@keyframes buddy-gaze {
+  0%, 28%, 100% { transform: translate(-3px, -4px); }
+  40% { transform: translate(0, -2px); }
+  55%, 78% { transform: translate(3px, -4px); }
+}
+@keyframes buddy-concentrate {
+  0%, 30%, 50%, 100% { transform: scaleY(1); }
+  38%, 44% { transform: scaleY(.72); }
+}
+
+/* Busy: big squash-and-stretch hops, with an occasional somersault layered on top. */
+.blob-buddy[data-mood='busy'] .blob-hop {
+  animation: blob-hop 1.15s cubic-bezier(0.4, 0, 0.5, 1) infinite;
+}
+
+/* The hop scales body and eyes together, which stretched the eyes with it. Counter-scale the eyes
+   by 75% of the inverse so they mostly keep their shape while the body still squashes. The eyes
+   must share the hop's duration and per-blob delay so the counter-scale stays in step. */
+.blob-buddy[data-mood='busy'] .blob-eyes {
+  animation: blob-hop-eyes 1.15s cubic-bezier(0.4, 0, 0.5, 1) infinite;
+}
+
+.blob-buddy[data-mood='busy'] .blob-flip {
+  animation: blob-flip 12s cubic-bezier(0.62, 0, 0.38, 1) infinite;
+}
+
+/* All moods share the same body layer, leaving the decision badge anchored. */
+.blob-buddy[data-mood='input'] .blob-hop {
+  animation: blob-wiggle 1.4s ease-in-out infinite;
+}
+
+.blob-buddy[data-mood='question'] .blob-hop {
+  animation: blob-tilt 2.6s ease-in-out infinite;
+}
+
+.blob-buddy[data-mood='error'] .blob-hop {
+  animation: blob-wobble 1.6s ease-in-out infinite;
+}
+
+/* Crystal's attention halo follows its own silhouette; work is shown by facet light alone. */
+.blob-crystal .blob-heat {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  opacity: 0;
+}
+/* Reflection sweeps change the descendants' bounds. Never let that moving fill-box shift the
+   stone's rotation origin: its SVG transform already supplies the fixed (50,50) pivot. */
+.blob-crystal .blob-body { transform-box: view-box; transform-origin: 0 0; }
+/* Working and thinking animate only reflected light. The stone and its silhouette stay put. */
+.crystal-working-facet {
+  opacity: 0;
+  animation: crystal-working-facet 7.2s ease-in-out infinite;
+  animation-delay: var(--crystal-facet-delay);
+}
+/* Each sweep lives in its facet's coordinate system and stops at that face's cut edges. */
+.crystal-reflection-sweep {
+  opacity: 0;
+  animation: crystal-reflection-sweep 7.2s ease-in-out infinite;
+  animation-delay: var(--crystal-facet-delay);
+}
+.crystal-sparkle {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: crystal-sparkle 7.2s ease-in-out infinite;
+}
+@keyframes crystal-working-facet {
+  0%, 60%, 100% { opacity: 0; }
+  28% { opacity: .18; }
+  42% { opacity: .06; }
+}
+@keyframes crystal-reflection-sweep {
+  0%, 12% { translate: 0 0; opacity: 0; }
+  25%, 65% { opacity: .8; }
+  85%, 100% { translate: 200px 0; opacity: 0; }
+}
+@keyframes crystal-sparkle {
+  0%, 18%, 48%, 100% { opacity: 0; scale: .35; }
+  30% { opacity: .85; scale: 1; }
+  38% { opacity: .3; scale: .65; }
+}
+.blob-crystal[data-mood='input'] .blob-heat { opacity: .24; }
+.blob-crystal[data-mood='question'] .blob-heat { opacity: .16; }
+
+/* Lava already waits through its own fluid currents; rocking its wrapper shakes the badge too. */
+.blob[data-state='needs-input']:where(:not(.blob-lava)) {
+  animation: blob-wiggle 1.4s ease-in-out infinite;
+}
+
+/*
+ * Needs-input orbit (OrbitRing.tsx). The marker rides an elliptical offset-path; the front and
+ * back copies share the same path and alternate visibility at the halfway point so the dot
+ * appears to pass behind the body. offset-distance and opacity are both compositor-friendly.
+ */
+.blob .blob-orbit {
+  offset-rotate: 0deg;
+  animation: blob-orbit 2.6s linear infinite;
+  animation-delay: inherit;
+}
+
+.blob .blob-orbit-front {
+  animation: blob-orbit 2.6s linear infinite, blob-orbit-show-front 2.6s linear infinite;
+  animation-delay: inherit;
+}
+
+.blob .blob-orbit-back {
+  animation: blob-orbit 2.6s linear infinite, blob-orbit-show-back 2.6s linear infinite;
+  animation-delay: inherit;
+}
+
+@keyframes blob-orbit {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+@keyframes blob-orbit-show-front {
+  0%,
+  49.99% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes blob-orbit-show-back {
+  0%,
+  49.99% {
+    opacity: 0;
+  }
+  50%,
+  100% {
+    opacity: 1;
+  }
+}
+
+.blob[data-state='error'] {
+  animation: blob-shake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) 1;
+}
+
+@keyframes blob-breathe {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.03, 0.97);
+  }
+}
+
+@keyframes blob-bob {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  40% {
+    transform: translateY(-9%) scale(0.96, 1.05);
+  }
+  70% {
+    transform: translateY(0) scale(1.04, 0.96);
+  }
+}
+
+@keyframes blob-hop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  10% {
+    transform: translateY(2%) scale(1.12, 0.86);
+  }
+  42% {
+    transform: translateY(-17%) scale(0.9, 1.14);
+  }
+  62% {
+    transform: translateY(-17%) scale(0.92, 1.12);
+  }
+  82% {
+    transform: translateY(0) scale(1.16, 0.82);
+  }
+  92% {
+    transform: translateY(-5%) scale(0.97, 1.04);
+  }
+}
+
+/* 75% of the inverse of each blob-hop scale stop, so the eyes deform a quarter as much. */
+@keyframes blob-hop-eyes {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  10% {
+    transform: scale(0.9196, 1.1221);
+  }
+  42% {
+    transform: scale(1.0833, 0.9079);
+  }
+  62% {
+    transform: scale(1.0652, 0.9196);
+  }
+  82% {
+    transform: scale(0.8966, 1.1646);
+  }
+  92% {
+    transform: scale(1.0232, 0.9712);
+  }
+}
+
+/* Mostly still; once per cycle it winds up and does a full somersault. */
+@keyframes blob-flip {
+  0%,
+  86% {
+    transform: rotate(0deg);
+  }
+  94%,
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes blob-wiggle {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  25% {
+    transform: rotate(-6deg) scale(1.06);
+  }
+  75% {
+    transform: rotate(6deg) scale(1.06);
+  }
+}
+
+@keyframes blob-wobble {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-5deg);
+  }
+  75% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes blob-tilt {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes blob-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes blob-shake {
+  10%,
+  90% {
+    transform: translateX(-1px);
+  }
+  20%,
+  80% {
+    transform: translateX(2px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-3px);
+  }
+  40%,
+  60% {
+    transform: translateX(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blob,
+  .blob .blob-body,
+  .blob .blob-eyes,
+  .blob .blob-hop,
+  .blob .blob-flip,
+  .blob .buddy-gaze,
+  .blob .crystal-glint,
+  .blob .crystal-working-facet,
+  .blob .crystal-reflection-sweep,
+  .blob .crystal-sparkle,
+  .blob .blob-orbit,
+  .blob .blob-heat {
+    animation: none !important;
+  }
+
+  .blob .blob-eyes .blob-pupil { transition: none; }
+  /* The app-wide short-duration fallback must not create a tiny transform transition here. */
+  .blob-buddy :is(.blob-hop, .blob-flip, .blob-eyes, .buddy-gaze) { transition-property: none; }
+
+  /* Do not let the app-wide reduced-motion duration create a transition out of a lit frame. */
+  .blob-crystal :is(.crystal-working-facet, .crystal-reflection-sweep, .crystal-sparkle) { transition-property: none; }
+  /* A quiet static reflection keeps the cut faces readable without motion or a halo. */
+  .blob-crystal:is([data-mood='busy'], [data-mood='thinking']) .crystal-working-facet {
+    opacity: .1;
+  }
+
+  /* Without motion, park the marker at the front so the ring still reads as "waiting on you". */
+  .blob .blob-orbit-front {
+    offset-distance: 25%;
+    opacity: 1;
+  }
+
+  .blob .blob-orbit-back {
+    opacity: 0;
+  }
+}

@@ -1,0 +1,130 @@
+/*
+ * Lava is the sum of independent currents. Long, uneven sequences include small pulls that melt
+ * back before a bead separates; a second clock carries it sideways, so successive departures
+ * take different paths. CSS owns every timeline: hiding the app pauses it, reduced motion stops it,
+ * and resting lamps have no animations or per-frame JavaScript work.
+ */
+.blob-lava { --lava-pace: 1; --lava-current-pace: 1; }
+.blob-lava[data-motion='split'] { --lava-current-pace: .64; }
+.blob-lava[data-motion='swirl'] { --lava-pace: 1.25; }
+.blob-lava[data-motion='wait'] { --lava-pace: 1.7; }
+
+.blob-lava .blob-lava-bud,
+.blob-lava .blob-lava-lobe,
+.blob-lava .blob-lava-core,
+.blob-lava .blob-lava-rise,
+.blob-lava .blob-lava-pools,
+.blob-lava .blob-lava-glow {
+  transform-box: view-box;
+}
+
+/* The shape and its colour share each transform and phase, keeping pools inside their lobe. */
+.blob-lava:not([data-motion='still']) .blob-lava-core {
+  animation: var(--lava-core-animation, lava-core) calc(var(--lava-core-duration) * var(--lava-pace)) ease-in-out infinite;
+  animation-delay: calc(var(--lava-core-delay) * var(--lava-pace));
+}
+.blob-lava:not([data-motion='still']) .blob-lava-rise {
+  animation: lava-rise calc(var(--lava-rise-duration) * var(--lava-pace) * var(--lava-current-pace)) ease-in-out infinite;
+  animation-delay: calc(var(--lava-rise-delay) * var(--lava-pace) * var(--lava-current-pace));
+}
+.blob-lava:not([data-motion='still']) :is(.blob-lava-lobe, .blob-lava-bud) {
+  animation:
+    var(--lava-slosh-animation, lava-slosh) calc(var(--lobe-duration) * var(--lava-pace)) ease-in-out infinite,
+    lava-flow calc(var(--lava-flow-duration) * var(--lava-pace) * var(--lava-current-pace)) ease-in-out infinite;
+  animation-delay:
+    calc(var(--lobe-delay) * var(--lava-pace)),
+    calc(var(--lava-flow-delay) * var(--lava-pace) * var(--lava-current-pace));
+}
+.blob-lava:not([data-motion='still']) .blob-lava-bud {
+  animation-name: var(--lava-bud-animation, lava-split), lava-flow;
+}
+/* A still working lamp retains its detached droplet. */
+.blob-lava[data-motion='split'] .blob-lava-bud {
+  transform: translate(var(--lava-dx, 0), var(--lava-dy, 0)) scale(0.8);
+}
+
+/* Colour meanders and occasionally reverses, rather than turning like a pair of clock hands. */
+.blob-lava:not([data-motion='still']) .blob-lava-pools {
+  animation: lava-pool calc(var(--lava-pools-duration) * var(--lava-pace) * var(--lava-current-pace)) ease-in-out infinite;
+  animation-delay: calc(var(--lava-pools-delay) * var(--lava-pace) * var(--lava-current-pace));
+}
+.blob-lava:not([data-motion='still']) .blob-lava-glow {
+  animation: lava-pool calc(var(--lava-glow-duration) * var(--lava-pace) * var(--lava-current-pace)) ease-in-out infinite reverse;
+  animation-delay: calc(var(--lava-glow-delay) * var(--lava-pace) * var(--lava-current-pace));
+}
+
+/* Unequal stretches and lulls: there is no single inhale/exhale beat. */
+@keyframes lava-core {
+  0%, 100% { transform: scale(.97, 1.03); }
+  11% { transform: scale(.88, 1.12); }
+  23% { transform: scale(1.06, .95); }
+  39% { transform: scale(.94, 1.07); }
+  48% { transform: scale(.9, 1.1); }
+  67% { transform: scale(1.14, .86); }
+  79% { transform: scale(1.02, .98); }
+  91% { transform: scale(1.08, .93); }
+}
+
+/* A small pull subsides, a bead escapes, then another pull lingers before melting inward. */
+@keyframes lava-split {
+  0%, 100% { transform: translate(calc(var(--lava-dx) * -.3), calc(var(--lava-dy) * -.3)) scale(1.06, .96); }
+  9% { transform: translate(calc(var(--lava-dx) * .4), calc(var(--lava-dy) * .4)) scale(.93, 1.04); }
+  17% { transform: translate(calc(var(--lava-dx) * -.15), calc(var(--lava-dy) * -.15)) scale(1.03, .97); }
+  29% { transform: translate(calc(var(--lava-dx) * 1.2), calc(var(--lava-dy) * 1.2)) scale(.72); }
+  37% { transform: translate(calc(var(--lava-dx) * 1.05), calc(var(--lava-dy) * 1.05)) scale(.76); }
+  49% { transform: translate(calc(var(--lava-dx) * -.4), calc(var(--lava-dy) * -.4)) scale(1.08, .94); }
+  61% { transform: translate(calc(var(--lava-dx) * .2), calc(var(--lava-dy) * .2)) scale(.98, 1.02); }
+  68% { transform: translate(calc(var(--lava-dx) * .1), calc(var(--lava-dy) * .1)) scale(1.02, .98); }
+  83% { transform: translate(calc(var(--lava-dx) * 1.1), calc(var(--lava-dy) * 1.1)) scale(.74); }
+  91% { transform: translate(calc(var(--lava-dx) * .7), calc(var(--lava-dy) * .7)) scale(.87, .93); }
+}
+
+/* Individual translate composes with the split/slosh transform on a separate clock. */
+@keyframes lava-flow {
+  0%, 100% { translate: calc(var(--flow-x) * -.6) calc(var(--flow-y) * -.6); }
+  19% { translate: calc(var(--flow-x) * .9) calc(var(--flow-y) * .9); }
+  43% { translate: calc(var(--flow-x) * .15) calc(var(--flow-y) * .15); }
+  58% { translate: calc(var(--flow-x) * .65) calc(var(--flow-y) * .65); }
+  81% { translate: calc(var(--flow-x) * -1) calc(var(--flow-y) * -1); }
+}
+
+@keyframes lava-slosh {
+  0%, 100% { transform: translate(calc(var(--slosh-dx) * -.5), calc(var(--slosh-dy) * -.5)) scale(1.04, .97); }
+  14% { transform: translate(calc(var(--slosh-dx) * .9), calc(var(--slosh-dy) * .9)) scale(.94, 1.05); }
+  31% { transform: translate(calc(var(--slosh-dx) * .2), calc(var(--slosh-dy) * .2)) scale(1.02, .98); }
+  46% { transform: translate(calc(var(--slosh-dx) * 1.35), calc(var(--slosh-dy) * 1.35)) scale(.93, 1.06); }
+  63% { transform: translate(calc(var(--slosh-dx) * -.3), calc(var(--slosh-dy) * -.3)) scale(1.06, .94); }
+  87% { transform: translate(calc(var(--slosh-dx) * .45), calc(var(--slosh-dy) * .45)) scale(.98, 1.03); }
+}
+
+@keyframes lava-rise {
+  0%, 100% { transform: translate(-1px, 1px); }
+  17% { transform: translate(1.5px, -2.5px); }
+  29% { transform: translate(.5px, -1px); }
+  51% { transform: translate(-2px, -2px); }
+  73% { transform: translate(1px, 2px); }
+  88% { transform: translate(2px, -.5px); }
+}
+
+/* The pool's maximum scale keeps even the outer halo safely inside its own lobe. */
+@keyframes lava-pool {
+  0%, 100% { transform: rotate(-24deg) scale(.96); }
+  13% { transform: rotate(38deg) scale(1.04); }
+  32% { transform: rotate(16deg) scale(.93); }
+  47% { transform: rotate(125deg) scale(1.06); }
+  62% { transform: rotate(98deg) scale(.98); }
+  81% { transform: rotate(195deg) scale(1.02); }
+  92% { transform: rotate(55deg) scale(.94); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Keep the static detached bud and decision badges; stop both deformation and sideways flow. */
+  .blob-lava .blob-lava-bud,
+  .blob-lava .blob-lava-lobe,
+  .blob-lava .blob-lava-core,
+  .blob-lava .blob-lava-rise,
+  .blob-lava .blob-lava-pools,
+  .blob-lava .blob-lava-glow {
+    animation: none !important;
+  }
+}

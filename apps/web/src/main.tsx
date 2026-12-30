@@ -5,6 +5,10 @@ import ReactDOM from "react-dom/client";
 
 import "@fontsource-variable/inter";
 import "./index.css";
+import "./ember/emberStyles.css";
+import { initEmberThemeBridge } from "./ember/themes";
+
+initEmberThemeBridge();
 
 import { trackKeyboardLayout } from "@t3tools/shared/keyboardLayout";
 import { hasCloudPublicConfig, resolveCloudPublicConfig } from "./cloud/publicConfig";

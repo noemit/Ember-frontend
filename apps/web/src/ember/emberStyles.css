@@ -1,0 +1,145 @@
+/* ============================================================================
+ * Ember Frontend — Soft Tonal Surfaces, Ember Palettes & Diamond Sparkles
+ * Replaces harsh outlines with calm Ember-Bots-style tonal contrast.
+ * ============================================================================ */
+
+:root {
+  --ember-sparkle: #38bdf8;
+  --ember-diamond: #67e8f9;
+  --ember-gold: #f5b942;
+}
+
+/* Soften harsh panel outlines across T3's default chrome using whisper-soft borders */
+:root {
+  --border: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --sidebar-border: transparent;
+}
+
+.dark {
+  --border: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --sidebar-border: transparent;
+}
+
+/* Ember Bots Palettes (Stone / Clay / Graphite) */
+html[data-ember-palette="stone"] {
+  --background: var(--ember-bg, #e6e5e2);
+  --card: var(--ember-panel, #dcdbd7);
+  --popover: var(--ember-elev, #d3d2cd);
+  --secondary: var(--ember-elev, #d3d2cd);
+  --muted: var(--ember-panel, #dcdbd7);
+  --sidebar: var(--ember-panel, #dcdbd7);
+  --foreground: var(--ember-text, #232322);
+  --card-foreground: var(--ember-text, #232322);
+  --popover-foreground: var(--ember-text, #232322);
+  --muted-foreground: var(--ember-dim, #555551);
+  --border: rgba(35, 35, 34, 0.07);
+  --sidebar-border: transparent;
+  --input: var(--ember-elev, #d3d2cd);
+  --ring: var(--ember-highlight, #d96b27);
+  --primary: var(--ember-highlight, #d96b27);
+  --primary-foreground: var(--ember-highlight-fg, #ffffff);
+  --message-action: var(--ember-highlight, #d96b27);
+  --message-action-foreground: var(--ember-highlight-fg, #ffffff);
+}
+
+html[data-ember-palette="clay"] {
+  --background: var(--ember-bg, #312d28);
+  --card: var(--ember-panel, #3a342f);
+  --popover: var(--ember-elev, #453e37);
+  --secondary: var(--ember-elev, #453e37);
+  --muted: var(--ember-panel, #3a342f);
+  --sidebar: var(--ember-panel, #3a342f);
+  --foreground: var(--ember-text, #f1ebe2);
+  --card-foreground: var(--ember-text, #f1ebe2);
+  --popover-foreground: var(--ember-text, #f1ebe2);
+  --muted-foreground: var(--ember-dim, #bfb4a4);
+  --border: rgba(241, 235, 226, 0.07);
+  --sidebar-border: transparent;
+  --input: var(--ember-elev, #453e37);
+  --ring: var(--ember-highlight, #f0a35e);
+  --primary: var(--ember-highlight, #f0a35e);
+  --primary-foreground: var(--ember-highlight-fg, #231e18);
+  --message-action: var(--ember-highlight, #f0a35e);
+  --message-action-foreground: var(--ember-highlight-fg, #231e18);
+}
+
+html[data-ember-palette="graphite"] {
+  --background: var(--ember-bg, #121417);
+  --card: var(--ember-panel, #181b20);
+  --popover: var(--ember-elev, #21252c);
+  --secondary: var(--ember-elev, #21252c);
+  --muted: var(--ember-panel, #181b20);
+  --sidebar: var(--ember-panel, #181b20);
+  --foreground: var(--ember-text, #e6e9ed);
+  --card-foreground: var(--ember-text, #e6e9ed);
+  --popover-foreground: var(--ember-text, #e6e9ed);
+  --muted-foreground: var(--ember-dim, #8d96a1);
+  --border: rgba(230, 233, 237, 0.07);
+  --sidebar-border: transparent;
+  --input: var(--ember-elev, #21252c);
+  --ring: var(--ember-highlight, #f0a35e);
+  --primary: var(--ember-highlight, #f0a35e);
+  --primary-foreground: var(--ember-highlight-fg, #161412);
+  --message-action: var(--ember-highlight, #f0a35e);
+  --message-action-foreground: var(--ember-highlight-fg, #161412);
+}
+
+/* Soft tonal composer & subtle blob identity glow */
+[data-chat-composer-form="true"] {
+  border-color: transparent !important;
+  background-color: color-mix(in srgb, var(--card) 92%, var(--foreground) 3%);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, #000000 6%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--composer-glow-color, var(--foreground)) 10%, transparent);
+  transition: box-shadow 180ms ease, background-color 180ms ease;
+}
+
+[data-chat-composer-form="true"]:focus-within {
+  box-shadow:
+    0 2px 10px color-mix(in srgb, var(--composer-glow-color, var(--ring)) 14%, transparent),
+    0 0 0 1.5px color-mix(in srgb, var(--composer-glow-color, var(--ring)) 38%, transparent);
+}
+
+/* Cute 5-star Diamond rating sparkle animations */
+@keyframes ember-diamond-pop {
+  0% { transform: scale(0.75) rotate(-10deg); }
+  50% { transform: scale(1.28) rotate(8deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes ember-sparkle-burst {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.3) rotate(0deg);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(calc(var(--sx) * 0.65), calc(var(--sy) * 0.65)) scale(1.1) rotate(35deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--sx), var(--sy)) scale(0.2) rotate(90deg);
+  }
+}
+
+.ember-diamond-active {
+  animation: ember-diamond-pop 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, #38bdf8 65%, transparent));
+}
+
+.ember-sparkle-particle {
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  top: 50%;
+  font-size: 9px;
+  line-height: 1;
+  animation: ember-sparkle-burst 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ember-diamond-active,
+  .ember-sparkle-particle {
+    animation: none;
+  }
+}

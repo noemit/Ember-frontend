@@ -25,6 +25,11 @@ import {
   makeThreadErrorSetter,
 } from "../ChatView.logic";
 import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
+import {
+  applyUltraDelegatorDirective,
+  getUltraDelegatorMode,
+} from "../../ember/ultraDelegatorStore";
+import { recordSentPrompt } from "../../ember/promptRatingsStore";
 import { skillReloadRefresh } from "@t3tools/client-runtime/providerSkills";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
@@ -1241,12 +1246,27 @@ export function useComposerSend(input: ComposerSendInput) {
     );
     const messageIdForSend = newMessageId();
     const messageCreatedAt = new Date().toISOString();
+    const emberThreadKey = activeThread?.id ?? routeThreadKey;
+    const ultraDelegatorMode = getUltraDelegatorMode(emberThreadKey);
+    if (messageTextForSend.trim().length > 0) {
+      recordSentPrompt({
+        threadId: emberThreadKey,
+        promptText: messageTextForSend,
+        model: ctxSelectedModel,
+        provider: ctxSelectedProvider,
+        reasoningEffort: ctxSelectedPromptEffort ?? null,
+        ultraDelegatorMode,
+      });
+    }
+    const textWithCoordinator = messageTextForSend
+      ? applyUltraDelegatorDirective(messageTextForSend, ultraDelegatorMode)
+      : ATTACHMENT_ONLY_BOOTSTRAP_PROMPT;
     const outgoingMessageText = formatOutgoingPrompt({
       provider: ctxSelectedProvider,
       model: ctxSelectedModel,
       models: ctxSelectedProviderModels,
       effort: ctxSelectedPromptEffort,
-      text: messageTextForSend || ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
+      text: textWithCoordinator,
     });
     if (
       isCurrentRouteThread() &&
