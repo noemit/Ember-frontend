@@ -69,10 +69,12 @@ type ContextMenuState =
       readonly kind: "session";
       readonly threadRef: ScopedThreadRef;
       readonly threadKey: string;
+      readonly threadId: string;
       readonly title: string;
       readonly isUnread: boolean;
       readonly x: number;
       readonly y: number;
+      readonly showBlobPicker?: boolean;
     };
 
 export interface EmberProjectAppsRailProps {
@@ -317,6 +319,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
         const isWorking =
           status === "working" || status === "connecting" || status === "preparing";
         const lastUpdatedMs = Date.parse(resolveThreadActivityTimestamp(thread) ?? "") || 0;
+        const customSessionColor = blobConfigs[thread.id]?.color;
         return {
           kind: "standalone-session",
           key,
@@ -325,7 +328,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
           isUnread,
           isWorking,
           isCurrent: key === props.routeThreadKey,
-          sessionColor: emberThreadBlobColor(thread.id, blobStyle),
+          sessionColor: customSessionColor || emberThreadBlobColor(thread.id, blobStyle),
           lastUpdatedMs,
         };
       });
@@ -360,6 +363,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
     props.routeThreadKey,
     threadLastVisitedAtById,
     manualUnreadThreads,
+    blobConfigs,
     blobStyle,
     customNames,
   ]);
@@ -395,9 +399,19 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
   ) => {
     event.preventDefault();
     event.stopPropagation();
-    const x = Math.min(event.clientX, window.innerWidth - 210);
-    const y = Math.min(event.clientY, window.innerHeight - 130);
-    setContextMenu({ kind: "session", threadRef, threadKey, title, isUnread, x, y });
+    const x = Math.min(event.clientX, window.innerWidth - 250);
+    const y = Math.min(event.clientY, window.innerHeight - 260);
+    setContextMenu({
+      kind: "session",
+      threadRef,
+      threadKey,
+      threadId: threadRef.threadId,
+      title,
+      isUnread,
+      x,
+      y,
+      showBlobPicker: false,
+    });
   };
 
   const renderAppIcon = (entry: ProjectAppEntry, size: "sm" | "md") => {
@@ -677,18 +691,45 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                       className="pointer-events-none absolute inset-0 rounded-[inherit]"
                     />
                     <span className="relative z-10 flex items-center justify-center">
-                      {blobStyle === "none" ? (
-                        <MessageSquareIcon
-                          className="size-8"
-                          style={{ color: entry.sessionColor }}
-                        />
-                      ) : (
-                        <EmberThreadBlob
-                          seed={entry.thread.id}
-                          size={54}
-                          mood={entry.isWorking ? "thinking" : "idle"}
-                        />
-                      )}
+                      {(() => {
+                        const cfg = blobConfigs[entry.thread.id];
+                        if (blobStyle === "none" && !cfg) {
+                          return (
+                            <MessageSquareIcon
+                              className="size-8"
+                              style={{ color: entry.sessionColor }}
+                            />
+                          );
+                        }
+                        if (cfg) {
+                          const seed =
+                            cfg.seedIndex === 0
+                              ? entry.thread.id
+                              : `${entry.thread.id}:${cfg.seedIndex}`;
+                          const base = seedIdentity(seed);
+                          const validHex =
+                            cfg.color && /^#[0-9a-f]{6}$/i.test(cfg.color)
+                              ? cfg.color
+                              : undefined;
+                          const identity = validHex ? { ...base, color: validHex } : base;
+                          return (
+                            <Blob
+                              style={cfg.style}
+                              seed={seed}
+                              identity={identity}
+                              size={54}
+                              mood={entry.isWorking ? "thinking" : "idle"}
+                            />
+                          );
+                        }
+                        return (
+                          <EmberThreadBlob
+                            seed={entry.thread.id}
+                            size={54}
+                            mood={entry.isWorking ? "thinking" : "idle"}
+                          />
+                        );
+                      })()}
                     </span>
                     {entry.isUnread ? (
                       <span
@@ -856,6 +897,108 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
             )}
             <span>{contextMenu.isUnread ? "Mark as read" : "Mark as unread"}</span>
           </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              const { threadId } = contextMenu;
+              if (!blobConfigs[threadId]) {
+                setProjectAppBlobConfig(threadId, {
+                  style: blobStyle === "none" ? "mosaic" : blobStyle,
+                  color: "",
+                  seedIndex: 0,
+                });
+              }
+              setContextMenu({
+                ...contextMenu,
+                showBlobPicker: !contextMenu.showBlobPicker,
+              });
+            }}
+            className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-secondary"
+          >
+            <SparklesIcon className="size-3.5 text-muted-foreground" />
+            <span>Customize blob &amp; color…</span>
+          </button>
+
+          {contextMenu.showBlobPicker ? (() => {
+            const targetKey = contextMenu.threadId;
+            const current: ProjectAppBlobConfig = blobConfigs[targetKey] ?? {
+              style: blobStyle === "none" ? "mosaic" : blobStyle,
+              color: "",
+              seedIndex: 0,
+            };
+            const update = (patch: Partial<ProjectAppBlobConfig>) =>
+              setProjectAppBlobConfig(targetKey, { ...current, ...patch });
+            return (
+              <div className="my-1 flex flex-col gap-2 rounded-lg bg-background/70 p-2">
+                <div className="flex items-center gap-1">
+                  {APP_BLOB_STYLES.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => update({ style: s })}
+                      className={cn(
+                        "flex-1 cursor-pointer rounded px-1 py-0.5 text-[10px] capitalize transition-colors",
+                        current.style === s
+                          ? "bg-primary/20 font-medium text-foreground"
+                          : "bg-secondary/60 text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  {IDENTITY_COLORS.slice(0, 12).map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      onClick={() => update({ color: hex })}
+                      style={{ backgroundColor: hex }}
+                      className={cn(
+                        "size-3.5 cursor-pointer rounded-full transition-transform hover:scale-110",
+                        current.color === hex &&
+                          "ring-2 ring-foreground ring-offset-1 ring-offset-background",
+                      )}
+                    />
+                  ))}
+                  <label
+                    title="Custom color"
+                    className="inline-flex size-3.5 cursor-pointer items-center justify-center rounded-full bg-secondary text-[9px] text-foreground"
+                  >
+                    +
+                    <input
+                      type="color"
+                      value={current.color || "#fc6b33"}
+                      onChange={(e) => update({ color: e.target.value })}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => update({ seedIndex: current.seedIndex + 1 })}
+                    className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded bg-secondary/70 px-1.5 py-1 text-[10px] text-foreground hover:bg-secondary"
+                  >
+                    <ShuffleIcon className="size-2.5" />
+                    <span>Shuffle shape</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProjectAppBlobConfig(targetKey, null);
+                      setContextMenu(null);
+                    }}
+                    className="cursor-pointer rounded bg-secondary/50 px-1.5 py-1 text-[10px] text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  >
+                    Reset
+                  </button>
+                </div>
+              </div>
+            );
+          })() : null}
+
           <button
             type="button"
             role="menuitem"

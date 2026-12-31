@@ -54,13 +54,17 @@ export function emberThreadBlobColor(
   return blobColor(effectiveStyle, seed);
 }
 
-/** Reactive thread accent color: honors a project's custom blob color when set. */
+/** Reactive thread accent color: honors a session's or project's custom blob color when set. */
 export function useEmberThreadColor(seed: string, projectKey?: string | null): string {
   const style = useEmberBlobStyle();
   const blobConfigs = useProjectAppBlobConfigs();
-  const customColor = projectKey ? blobConfigs[projectKey]?.color : undefined;
-  if (customColor && customColor.trim().length > 0) {
-    return customColor;
+  const sessionColor = blobConfigs[seed]?.color;
+  if (sessionColor && sessionColor.trim().length > 0) {
+    return sessionColor;
+  }
+  const projectColor = projectKey ? blobConfigs[projectKey]?.color : undefined;
+  if (projectColor && projectColor.trim().length > 0) {
+    return projectColor;
   }
   return emberThreadBlobColor(seed, style);
 }
@@ -77,18 +81,21 @@ export function EmberThreadBlob(props: {
 }) {
   const globalStyle = useEmberBlobStyle();
   const blobConfigs = useProjectAppBlobConfigs();
-  const projectCfg = props.projectKey ? blobConfigs[props.projectKey] : undefined;
-  const resolvedStyle = props.styleOverride ?? globalStyle;
+  const customCfg =
+    blobConfigs[props.seed] ?? (props.projectKey ? blobConfigs[props.projectKey] : undefined);
+  const resolvedStyle = props.styleOverride ?? (globalStyle === "none" ? "none" : (customCfg?.style ?? globalStyle));
   if (resolvedStyle === "none") return null;
+  const effectiveSeed =
+    customCfg && customCfg.seedIndex > 0 ? `${props.seed}:${customCfg.seedIndex}` : props.seed;
   const customIdentity =
-    projectCfg?.color && /^#[0-9a-f]{6}$/i.test(projectCfg.color)
-      ? { ...seedIdentity(props.seed), color: projectCfg.color }
+    customCfg?.color && /^#[0-9a-f]{6}$/i.test(customCfg.color)
+      ? { ...seedIdentity(effectiveSeed), color: customCfg.color }
       : undefined;
   return (
     <span className={props.className ?? "inline-flex shrink-0 items-center justify-center"}>
       <Blob
         style={resolvedStyle}
-        seed={props.seed}
+        seed={effectiveSeed}
         {...(customIdentity ? { identity: customIdentity } : {})}
         size={props.size ?? 18}
         {...(props.state ? { state: props.state } : {})}
