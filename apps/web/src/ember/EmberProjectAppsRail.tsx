@@ -479,10 +479,47 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                   <button
                     type="button"
                     onClick={() => handleOpenProjectApp(entry)}
+                    style={
+                      entry.workingCount > 0
+                        ? {
+                            backgroundColor: "var(--card)",
+                            boxShadow: buildSoftAuroraGlow(
+                              entry.projectKey,
+                              blobConfigs[entry.projectKey]?.color ||
+                                emberThreadBlobColor(
+                                  entry.activeThreads[0]?.id ?? entry.projectKey,
+                                  blobStyle,
+                                ),
+                              true,
+                            ).boxShadow,
+                          }
+                        : undefined
+                    }
                     className="relative flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-[14px] bg-secondary/80 shadow-xs transition-transform hover:scale-[1.03]"
                     title={`${entry.displayName} (right-click for icon options)`}
                   >
-                    {renderAppIcon(entry, "sm")}
+                    {entry.workingCount > 0 ? (
+                      <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            background: buildSoftAuroraGlow(
+                              entry.projectKey,
+                              blobConfigs[entry.projectKey]?.color ||
+                                emberThreadBlobColor(
+                                  entry.activeThreads[0]?.id ?? entry.projectKey,
+                                  blobStyle,
+                                ),
+                              true,
+                            ).background,
+                          }}
+                          className="ember-aurora-working absolute inset-0 rounded-[inherit]"
+                        />
+                      </span>
+                    ) : null}
+                    <span className="relative z-10 flex items-center justify-center">
+                      {renderAppIcon(entry, "sm")}
+                    </span>
                     {entry.unreadCount > 0 ? (
                       <span
                         aria-label={`${entry.unreadCount} unread`}
@@ -685,11 +722,16 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                     }}
                     className="relative flex size-20 cursor-pointer items-center justify-center rounded-[22px] transition-transform hover:scale-[1.03]"
                   >
-                    <span
-                      aria-hidden="true"
-                      style={{ background: aurora.background }}
-                      className="pointer-events-none absolute inset-0 rounded-[inherit]"
-                    />
+                    <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+                      <span
+                        aria-hidden="true"
+                        style={{ background: aurora.background }}
+                        className={cn(
+                          "absolute inset-0 rounded-[inherit]",
+                          entry.isWorking && "ember-aurora-working",
+                        )}
+                      />
+                    </span>
                     <span className="relative z-10 flex items-center justify-center">
                       {(() => {
                         const cfg = blobConfigs[entry.thread.id];
@@ -802,11 +844,16 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                   )}
                 >
                   {projectAurora ? (
-                    <span
-                      aria-hidden="true"
-                      style={{ background: projectAurora.background }}
-                      className="pointer-events-none absolute inset-0 rounded-[inherit]"
-                    />
+                    <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+                      <span
+                        aria-hidden="true"
+                        style={{ background: projectAurora.background }}
+                        className={cn(
+                          "absolute inset-0 rounded-[inherit]",
+                          entry.workingCount > 0 && "ember-aurora-working",
+                        )}
+                      />
+                    </span>
                   ) : null}
                   <span className="relative z-10 flex items-center justify-center">
                     {renderAppIcon(entry, "md")}

@@ -353,9 +353,94 @@ header {
   animation: ember-sparkle-burst 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+/* ============================================================================
+ * Ember Blob Mood Tuning:
+ * - Idle: calm, still body — just peaceful blinking.
+ * - Working / Thinking: unmistakable lively bounce + faster shimmer.
+ * - Busy Aurora: soft neighbor colors slowly cycle/drift/breathe while working.
+ * ============================================================================ */
+
+/* Idle mosaic blobs blink calmly while staying still */
+.blob-mosaic[data-mood="idle"] .mosaic-eye-open {
+  animation: mosaic-blink 5.6s steps(1, end) infinite;
+  animation-delay: var(--mosaic-eye-delay, 0s);
+}
+.blob-mosaic[data-mood="idle"] .mosaic-eye-closed {
+  animation: mosaic-lid 5.6s steps(1, end) infinite;
+  animation-delay: var(--mosaic-eye-delay, 0s);
+}
+
+/* Idle buddy/crystal/lava: calm & still (only eyes blink) */
+.blob-buddy[data-mood="idle"] .blob-hop,
+.blob-buddy[data-mood="idle"] .blob-flip {
+  animation: none !important;
+  transform: none !important;
+}
+.blob-buddy[data-mood="idle"] .blob-eyes {
+  animation: ember-idle-blink 5.4s ease-in-out infinite;
+}
+
+@keyframes ember-idle-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95%, 97% { transform: scaleY(0.12); }
+}
+
+/* Working / thinking: unmistakably energetic bounce & bob across all blob styles */
+@keyframes ember-working-bob {
+  0%, 100% {
+    transform: translateY(0) scale(1.04, 0.96) rotate(-2deg);
+  }
+  45% {
+    transform: translateY(-4px) scale(0.96, 1.07) rotate(3deg);
+  }
+  70% {
+    transform: translateY(1px) scale(1.06, 0.94) rotate(-1deg);
+  }
+}
+
+.blob-mosaic:is([data-mood="thinking"], [data-mood="busy"]) .mosaic-step {
+  animation: ember-working-bob 0.85s cubic-bezier(0.35, 0, 0.35, 1) infinite;
+}
+.blob-buddy:is([data-mood="thinking"], [data-mood="busy"]) .blob-hop {
+  animation: ember-working-bob 0.9s cubic-bezier(0.35, 0, 0.35, 1) infinite !important;
+}
+.blob-crystal:is([data-mood="thinking"], [data-mood="busy"]) .blob-body,
+.blob-lava:is([data-mood="thinking"], [data-mood="busy"]) svg {
+  animation: ember-working-bob 1.05s cubic-bezier(0.35, 0, 0.35, 1) infinite;
+}
+
+/* Busy Soft Aurora background: neighbor colors gently cycle, drift & breathe */
+@keyframes ember-aurora-busy {
+  0%, 100% {
+    filter: hue-rotate(0deg) saturate(1.2);
+    transform: scale(1.02) rotate(0deg);
+    opacity: 0.92;
+  }
+  33% {
+    filter: hue-rotate(52deg) saturate(1.45);
+    transform: scale(1.16) rotate(12deg);
+    opacity: 1;
+  }
+  66% {
+    filter: hue-rotate(-46deg) saturate(1.38);
+    transform: scale(1.12) rotate(-10deg);
+    opacity: 0.95;
+  }
+}
+
+.ember-aurora-working {
+  animation: ember-aurora-busy 3.2s ease-in-out infinite;
+  will-change: transform, filter, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ember-diamond-active,
-  .ember-sparkle-particle {
-    animation: none;
+  .ember-sparkle-particle,
+  .ember-aurora-working,
+  .blob-mosaic:is([data-mood="thinking"], [data-mood="busy"]) .mosaic-step,
+  .blob-buddy:is([data-mood="thinking"], [data-mood="busy"]) .blob-hop,
+  .blob-crystal:is([data-mood="thinking"], [data-mood="busy"]) .blob-body,
+  .blob-lava:is([data-mood="thinking"], [data-mood="busy"]) svg {
+    animation: none !important;
   }
 }

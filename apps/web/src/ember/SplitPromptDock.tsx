@@ -352,22 +352,35 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
                   style={{
                     backgroundColor: `color-mix(in srgb, ${helperColor} 12%, var(--background))`,
                   }}
-                  className="inline-flex max-w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition-all hover:scale-[1.02] hover:brightness-110 disabled:cursor-default"
+                  className={cn(
+                    "relative inline-flex max-w-full cursor-pointer items-center gap-2 overflow-hidden rounded-xl px-2.5 py-1.5 text-left transition-all hover:scale-[1.02] hover:brightness-110 disabled:cursor-default",
+                  )}
                 >
-                  <EmberThreadBlob
-                    seed={childId ?? sub.id}
-                    size={20}
-                    mood={running ? "thinking" : "idle"}
-                  />
-                  <span className="truncate text-[12px] font-medium text-foreground">
-                    {shortTitle}
+                  {running ? (
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        background: `radial-gradient(circle at 20% 50%, color-mix(in oklch, oklch(from ${helperColor} l c calc(h + 35)) 22%, transparent) 0%, transparent 70%), radial-gradient(circle at 80% 50%, color-mix(in oklch, oklch(from ${helperColor} l c calc(h - 30)) 20%, transparent) 0%, transparent 70%)`,
+                      }}
+                      className="ember-aurora-working pointer-events-none absolute inset-0 rounded-[inherit]"
+                    />
+                  ) : null}
+                  <span className="relative z-10 inline-flex items-center gap-2">
+                    <EmberThreadBlob
+                      seed={childId ?? sub.id}
+                      size={20}
+                      mood={running ? "thinking" : "idle"}
+                    />
+                    <span className="truncate text-[12px] font-medium text-foreground">
+                      {shortTitle}
+                    </span>
+                    <span
+                      className={cn(
+                        "size-1.5 shrink-0 rounded-full",
+                        running ? "animate-pulse bg-emerald-400" : "bg-muted-foreground/45",
+                      )}
+                    />
                   </span>
-                  <span
-                    className={cn(
-                      "size-1.5 shrink-0 rounded-full",
-                      running ? "animate-pulse bg-emerald-400" : "bg-muted-foreground/45",
-                    )}
-                  />
                 </button>
               );
             })
