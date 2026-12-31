@@ -83,6 +83,40 @@ export interface EmberProjectAppsRailProps {
   readonly onArchiveThread: (threadRef: ScopedThreadRef) => void;
 }
 
+function hashSeedForGlow(seed: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function buildSoftAuroraGlow(
+  seed: string,
+  color: string,
+  isActive: boolean,
+): { readonly boxShadow: string; readonly background: string } {
+  const h = hashSeedForGlow(seed);
+  const a1 = ((h % 360) * Math.PI) / 180;
+  const a2 = a1 + 2.15 + ((h >> 8) % 50) / 100;
+  const a3 = a2 + 2.0 + ((h >> 16) % 50) / 100;
+  const pt = (a: number, r: number) =>
+    `${Math.round(50 + Math.cos(a) * r)}% ${Math.round(50 + Math.sin(a) * r)}%`;
+  const rim = isActive ? "16%" : "10%";
+  const p1 = isActive ? "26%" : "18%";
+  const p2 = isActive ? "17%" : "12%";
+  const p3 = isActive ? "14%" : "10%";
+  return {
+    boxShadow: `inset 0 0 14px 4px color-mix(in srgb, ${color} ${rim}, transparent)`,
+    background: [
+      `radial-gradient(circle at ${pt(a1, 46)}, color-mix(in srgb, ${color} ${p1}, transparent) 0%, transparent 66%)`,
+      `radial-gradient(circle at ${pt(a2, 48)}, color-mix(in oklch, oklch(from ${color} l c calc(h - 28)) ${p2}, transparent) 0%, transparent 64%)`,
+      `radial-gradient(circle at ${pt(a3, 44)}, color-mix(in oklch, oklch(from ${color} l c calc(h + 32)) ${p3}, transparent) 0%, transparent 62%)`,
+    ].join(", "),
+  };
+}
+
 function isNoProjectBucket(project: EnvironmentProject, displayName: string): boolean {
   const normalized = displayName.trim().toLowerCase();
   if (normalized === "no project" || normalized === "scratch") return true;
@@ -322,7 +356,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
           style={blobCfg.style}
           seed={seed}
           identity={identity}
-          size={size === "sm" ? 26 : 34}
+          size={size === "sm" ? 34 : 56}
           mood={entry.workingCount > 0 ? "thinking" : "idle"}
         />
       );
@@ -332,8 +366,8 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
         project={entry.project}
         className={
           size === "sm"
-            ? "size-6 rounded-[6px] object-cover"
-            : "size-8 rounded-[8px] object-cover"
+            ? "size-8 rounded-[8px] object-cover"
+            : "size-13 rounded-[14px] object-cover"
         }
       />
     );
@@ -365,14 +399,14 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                   <button
                     type="button"
                     onClick={() => handleOpenProjectApp(entry)}
-                    className="relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-secondary/80 shadow-xs transition-transform hover:scale-[1.03]"
+                    className="relative flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-[14px] bg-secondary/80 shadow-xs transition-transform hover:scale-[1.03]"
                     title={`${entry.displayName} (right-click for icon options)`}
                   >
                     {renderAppIcon(entry, "sm")}
                     {entry.unreadCount > 0 ? (
                       <span
                         aria-label={`${entry.unreadCount} unread`}
-                        className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9.5px] font-semibold leading-none text-white shadow-xs"
+                        className="absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white shadow-xs"
                       >
                         {entry.unreadCount}
                       </span>
@@ -547,17 +581,18 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
 
       {/* App Launcher Grid for all other projects + standalone no-project sessions */}
       {appGridEntries.length > 0 ? (
-        <div className="grid grid-cols-3 gap-x-1.5 gap-y-2.5 pt-0.5">
+        <div className="grid grid-cols-2 gap-x-2.5 gap-y-3.5 pt-1">
           {appGridEntries.map((entry) => {
             if (entry.kind === "standalone-session") {
               const ref = scopeThreadRef(entry.thread.environmentId, entry.thread.id);
+              const aurora = buildSoftAuroraGlow(entry.key, entry.sessionColor, entry.isCurrent);
               return (
                 <div
                   key={entry.key}
                   onContextMenu={(event) =>
                     handleSessionContextMenu(ref, entry.key, entry.displayName, entry.isUnread, event)
                   }
-                  className="group/apptile relative flex flex-col items-center gap-1"
+                  className="group/apptile relative flex flex-col items-center gap-1.5"
                 >
                   <button
                     type="button"
@@ -565,31 +600,38 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                     title={entry.displayName}
                     style={{
                       backgroundColor: "var(--card)",
-                      boxShadow: `inset color-mix(in srgb, ${entry.sessionColor} ${entry.isCurrent ? "34%" : "22%"}, transparent) 0px 0px 9px 12.5px`,
+                      boxShadow: aurora.boxShadow,
                     }}
-                    className="relative flex size-12 cursor-pointer items-center justify-center rounded-[14px] shadow-xs transition-all hover:scale-[1.04]"
+                    className="relative flex size-20 cursor-pointer items-center justify-center rounded-[22px] transition-transform hover:scale-[1.03]"
                   >
-                    {blobStyle === "none" ? (
-                      <MessageSquareIcon
-                        className="size-5"
-                        style={{ color: entry.sessionColor }}
-                      />
-                    ) : (
-                      <EmberThreadBlob
-                        seed={entry.thread.id}
-                        size={32}
-                        mood={entry.isWorking ? "thinking" : "idle"}
-                      />
-                    )}
+                    <span
+                      aria-hidden="true"
+                      style={{ background: aurora.background }}
+                      className="pointer-events-none absolute inset-0 rounded-[inherit]"
+                    />
+                    <span className="relative z-10 flex items-center justify-center">
+                      {blobStyle === "none" ? (
+                        <MessageSquareIcon
+                          className="size-8"
+                          style={{ color: entry.sessionColor }}
+                        />
+                      ) : (
+                        <EmberThreadBlob
+                          seed={entry.thread.id}
+                          size={54}
+                          mood={entry.isWorking ? "thinking" : "idle"}
+                        />
+                      )}
+                    </span>
                     {entry.isUnread ? (
                       <span
                         aria-label="Unread"
-                        className="absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white shadow-sm"
+                        className="absolute -top-1 -right-1 z-20 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10.5px] font-semibold leading-none text-white shadow-sm"
                       >
                         1
                       </span>
                     ) : entry.isWorking ? (
-                      <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-emerald-400 ring-2 ring-sidebar" />
+                      <span className="absolute right-0 bottom-0 z-20 size-3 rounded-full bg-emerald-400 ring-2 ring-sidebar" />
                     ) : null}
                   </button>
 
@@ -602,12 +644,12 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                     }}
                     title={`Archive ${entry.displayName}`}
                     aria-label={`Archive ${entry.displayName}`}
-                    className="absolute -top-1 left-1 inline-flex size-4.5 cursor-pointer items-center justify-center rounded-full bg-secondary text-foreground opacity-0 shadow-xs transition-all hover:bg-red-500 hover:text-white group-hover/apptile:opacity-100"
+                    className="absolute -top-1 left-2 z-20 inline-flex size-5.5 cursor-pointer items-center justify-center rounded-full bg-secondary text-foreground opacity-0 shadow-xs transition-all hover:bg-red-500 hover:text-white group-hover/apptile:opacity-100"
                   >
-                    <ArchiveIcon className="size-2.5" />
+                    <ArchiveIcon className="size-3" />
                   </button>
 
-                  <span className="w-full truncate px-0.5 text-center text-[10.5px] leading-tight text-sidebar-foreground/85">
+                  <span className="w-full truncate px-1 text-center text-[11px] leading-tight text-sidebar-foreground/85">
                     {entry.displayName}
                   </span>
                 </div>
@@ -619,12 +661,15 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                 ? blobConfigs[entry.projectKey]?.color ||
                   emberThreadBlobColor(entry.activeThreads[0]!.id, blobStyle)
                 : null;
+            const projectAurora = singleSessionColor
+              ? buildSoftAuroraGlow(entry.projectKey, singleSessionColor, entry.hasActiveRoute)
+              : null;
 
             return (
               <div
                 key={entry.projectKey}
                 onContextMenu={(event) => handleProjectContextMenu(entry, event)}
-                className="group/apptile relative flex flex-col items-center gap-1"
+                className="group/apptile relative flex flex-col items-center gap-1.5"
               >
                 <button
                   type="button"
@@ -635,27 +680,37 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                       : `${entry.displayName} — Start new session (right-click for options)`
                   }
                   style={
-                    singleSessionColor
+                    projectAurora
                       ? {
-                          boxShadow: `inset color-mix(in srgb, ${singleSessionColor} ${entry.hasActiveRoute ? "34%" : "22%"}, transparent) 0px 0px 9px 12.5px`,
+                          backgroundColor: "var(--card)",
+                          boxShadow: projectAurora.boxShadow,
                         }
                       : undefined
                   }
                   className={cn(
-                    "relative flex size-12 cursor-pointer items-center justify-center rounded-[14px] bg-card/85 shadow-xs transition-all hover:scale-[1.04] hover:bg-secondary/90",
-                    !singleSessionColor && entry.hasActiveRoute && "ring-2 ring-primary/70",
+                    "relative flex size-20 cursor-pointer items-center justify-center rounded-[22px] bg-card/85 shadow-xs transition-all hover:scale-[1.03] hover:bg-secondary/90",
+                    !projectAurora && entry.hasActiveRoute && "ring-2 ring-primary/60",
                   )}
                 >
-                  {renderAppIcon(entry, "md")}
+                  {projectAurora ? (
+                    <span
+                      aria-hidden="true"
+                      style={{ background: projectAurora.background }}
+                      className="pointer-events-none absolute inset-0 rounded-[inherit]"
+                    />
+                  ) : null}
+                  <span className="relative z-10 flex items-center justify-center">
+                    {renderAppIcon(entry, "md")}
+                  </span>
                   {entry.unreadCount > 0 ? (
                     <span
                       aria-label={`${entry.unreadCount} unread`}
-                      className="absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white shadow-sm"
+                      className="absolute -top-1 -right-1 z-20 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10.5px] font-semibold leading-none text-white shadow-sm"
                     >
                       {entry.unreadCount}
                     </span>
                   ) : entry.workingCount > 0 ? (
-                    <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-emerald-400 ring-2 ring-sidebar" />
+                    <span className="absolute right-0 bottom-0 z-20 size-3 rounded-full bg-emerald-400 ring-2 ring-sidebar" />
                   ) : null}
                 </button>
 
@@ -670,9 +725,9 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                   }}
                   title={`New session in ${entry.displayName}`}
                   aria-label={`New session in ${entry.displayName}`}
-                  className="absolute -top-1 left-1 inline-flex size-4.5 cursor-pointer items-center justify-center rounded-full bg-secondary text-foreground opacity-0 shadow-xs transition-opacity hover:bg-primary hover:text-primary-foreground group-hover/apptile:opacity-100"
+                  className="absolute -top-1 left-2 z-20 inline-flex size-5.5 cursor-pointer items-center justify-center rounded-full bg-secondary text-foreground opacity-0 shadow-xs transition-opacity hover:bg-primary hover:text-primary-foreground group-hover/apptile:opacity-100"
                 >
-                  <PlusIcon className="size-2.5" />
+                  <PlusIcon className="size-3" />
                 </button>
 
                 {renamingKey === entry.projectKey ? (
@@ -692,10 +747,10 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                         setRenamingKey(null);
                       }
                     }}
-                    className="w-full rounded bg-background px-1 py-0.5 text-center text-[10.5px] text-foreground outline-none ring-1 ring-primary/60"
+                    className="w-full rounded bg-background px-1 py-0.5 text-center text-[11px] text-foreground outline-none ring-1 ring-primary/60"
                   />
                 ) : (
-                  <span className="w-full truncate px-0.5 text-center text-[10.5px] leading-tight text-sidebar-foreground/85">
+                  <span className="w-full truncate px-1 text-center text-[11px] leading-tight text-sidebar-foreground/85">
                     {entry.displayName}
                   </span>
                 )}
