@@ -4106,9 +4106,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 if (isMobile) setOpenMobile(false);
                 navigateToThread(ref);
               }}
-              onNewThread={(projectRef) => {
+              onNewThread={(projectRef, prompt) => {
                 if (isMobile) setOpenMobile(false);
-                void handleNewThread(readNewThreadProjectRef(projectRef));
+                void handleNewThread(
+                  readNewThreadProjectRef(projectRef),
+                  prompt ? { prompt } : undefined,
+                );
+              }}
+              onArchiveThread={(ref) => {
+                void archiveThread(ref);
               }}
             />
           ) : null}

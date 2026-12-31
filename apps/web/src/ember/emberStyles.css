@@ -1,12 +1,15 @@
 /* ============================================================================
- * Ember Frontend — Ember Bots Tonal Surfaces, Calm Composer & Diamond Sparkles
- * Replaces T3's heavy outlines & app-theme borders with Ember's tonal contrast.
+ * Ember Frontend — Full-Width Chat, Look-Driven Contrast & Calm Tonal Surfaces
+ * Look palette overrides everything (sidebar bg, surfaces, text, contrast).
  * ============================================================================ */
 
 :root {
   --ember-sparkle: #38bdf8;
   --ember-diamond: #67e8f9;
   --ember-gold: #f5b942;
+  /* Full-width center chat */
+  --chat-content-max-width: 100%;
+  --html-preview-max-width: 100%;
 }
 
 /* Always soften T3's heavy border tokens, even when System palette is chosen */
@@ -23,107 +26,213 @@ html[data-theme-id]:not([data-theme-id=""]) {
   --appearance-contrast-border-boost: 0%;
 }
 
-/* Ember Bots Palettes (Stone / Clay / Graphite) — outranks html[data-theme-id] */
+/* Ember Bots Palettes (Stone / Clay / Graphite) — outranks html[data-theme-id]
+   and overrides every surface, sidebar, text, and contrast variable. */
 html[data-ember-palette="stone"]:not([data-ember-palette=""]) {
-  --background: var(--ember-bg, #e6e5e2);
-  --app-chrome-background: var(--ember-panel, #dcdbd7);
-  --toolbar-background: var(--ember-bg, #e6e5e2);
-  --toolbar-foreground: var(--ember-text, #232322);
-  --card: var(--ember-panel, #dcdbd7);
-  --surface-raised: var(--ember-elev, #d3d2cd);
-  --popover: var(--ember-elev, #d3d2cd);
-  --secondary: var(--ember-elev, #d3d2cd);
-  --muted: var(--ember-panel, #dcdbd7);
-  --sidebar: var(--ember-panel, #dcdbd7);
-  --sidebar-foreground: var(--ember-text, #232322);
-  --sidebar-muted-foreground: var(--ember-dim, #555551);
-  --sidebar-control-surface: var(--ember-elev, #d3d2cd);
-  --sidebar-row-hover: color-mix(in srgb, #232322 6%, transparent);
-  --foreground: var(--ember-text, #232322);
-  --card-foreground: var(--ember-text, #232322);
-  --popover-foreground: var(--ember-text, #232322);
-  --muted-foreground: var(--ember-dim, #555551);
-  --message-surface: var(--ember-panel, #dcdbd7);
-  --message-foreground: var(--ember-text, #232322);
+  --background: #e6e5e2;
+  --app-theme-canvas: #e6e5e2;
+  --app-chrome-background: #e6e5e2;
+  --app-theme-chrome: #e6e5e2;
+  --sidebar: #e6e5e2;
+  --app-theme-sidebar: #e6e5e2;
+  --toolbar-background: #e6e5e2;
+  --app-theme-toolbar: #e6e5e2;
+  --card: #dcdbd7;
+  --app-theme-surface: #dcdbd7;
+  --surface-raised: #d3d2cd;
+  --app-theme-surface-raised: #d3d2cd;
+  --popover: #d3d2cd;
+  --app-theme-surface-overlay: #d3d2cd;
+  --secondary: #d3d2cd;
+  --app-theme-secondary: #d3d2cd;
+  --secondary-foreground: #232322;
+  --app-theme-secondary-foreground: #232322;
+  --muted: #dcdbd7;
+  --app-theme-muted: #dcdbd7;
+
+  --foreground: #232322;
+  --contrast-foreground: #232322;
+  --app-theme-text: #232322;
+  --card-foreground: #232322;
+  --popover-foreground: #232322;
+  --toolbar-foreground: #232322;
+  --app-theme-toolbar-foreground: #232322;
+  --sidebar-foreground: #232322;
+  --contrast-sidebar-foreground: #232322;
+  --app-theme-sidebar-foreground: #232322;
+
+  --muted-foreground: #555551;
+  --contrast-muted-foreground: #555551;
+  --app-theme-muted-foreground: #555551;
+  --secondary-label: #555551;
+  --contrast-secondary-label: #555551;
+  --app-theme-secondary-label: #555551;
+  --sidebar-muted-foreground: #555551;
+  --contrast-sidebar-muted-foreground: #555551;
+  --app-theme-sidebar-muted-foreground: #555551;
+  --placeholder: #6b6b66;
+  --app-theme-placeholder: #6b6b66;
+  --icon-muted: #555551;
+  --app-theme-icon-muted: #555551;
+
+  --sidebar-control-surface: #d3d2cd;
+  --app-theme-sidebar-control-surface: #d3d2cd;
+  --sidebar-row-hover: rgba(35, 35, 34, 0.06);
+  --contrast-sidebar-row-hover: rgba(35, 35, 34, 0.06);
+  --sidebar-row-active: rgba(35, 35, 34, 0.1);
+  --contrast-sidebar-row-active: rgba(35, 35, 34, 0.1);
+  --sidebar-row-selected: rgba(35, 35, 34, 0.08);
+  --contrast-sidebar-row-selected: rgba(35, 35, 34, 0.08);
+
   --border: transparent;
-  --contrast-border: rgba(35, 35, 34, 0.05);
+  --contrast-border: rgba(35, 35, 34, 0.06);
   --sidebar-border: transparent;
   --contrast-sidebar-border: transparent;
   --toolbar-border: transparent;
-  --input: var(--ember-elev, #d3d2cd);
-  --ring: var(--ember-highlight, #d96b27);
-  --primary: var(--ember-highlight, #d96b27);
-  --primary-foreground: var(--ember-highlight-fg, #ffffff);
-  --message-action: var(--ember-highlight, #d96b27);
-  --message-action-foreground: var(--ember-highlight-fg, #ffffff);
+  --input: #d3d2cd;
+  --ring: #d96b27;
+  --primary: #d96b27;
+  --primary-foreground: #ffffff;
+  --message-action: #d96b27;
+  --message-action-foreground: #ffffff;
 }
 
 html[data-ember-palette="clay"]:not([data-ember-palette=""]) {
-  --background: var(--ember-bg, #221f1c);
-  --app-chrome-background: var(--ember-panel, #282420);
-  --toolbar-background: var(--ember-bg, #221f1c);
-  --toolbar-foreground: var(--ember-text, #f1ebe2);
-  --card: var(--ember-panel, #2b2723);
-  --surface-raised: var(--ember-elev, #332e29);
-  --popover: var(--ember-elev, #332e29);
-  --secondary: var(--ember-elev, #332e29);
-  --muted: var(--ember-panel, #2b2723);
-  --sidebar: var(--ember-panel, #282420);
-  --sidebar-foreground: var(--ember-text, #f1ebe2);
-  --sidebar-muted-foreground: var(--ember-dim, #b4a99a);
-  --sidebar-control-surface: var(--ember-elev, #332e29);
-  --sidebar-row-hover: color-mix(in srgb, #f1ebe2 6%, transparent);
-  --foreground: var(--ember-text, #f1ebe2);
-  --card-foreground: var(--ember-text, #f1ebe2);
-  --popover-foreground: var(--ember-text, #f1ebe2);
-  --muted-foreground: var(--ember-dim, #b4a99a);
-  --message-surface: var(--ember-panel, #2b2723);
-  --message-foreground: var(--ember-text, #f1ebe2);
+  --background: #221f1c;
+  --app-theme-canvas: #221f1c;
+  --app-chrome-background: #221f1c;
+  --app-theme-chrome: #221f1c;
+  --sidebar: #221f1c;
+  --app-theme-sidebar: #221f1c;
+  --toolbar-background: #221f1c;
+  --app-theme-toolbar: #221f1c;
+  --card: #2b2723;
+  --app-theme-surface: #2b2723;
+  --surface-raised: #332e29;
+  --app-theme-surface-raised: #332e29;
+  --popover: #332e29;
+  --app-theme-surface-overlay: #332e29;
+  --secondary: #332e29;
+  --app-theme-secondary: #332e29;
+  --secondary-foreground: #f1ebe2;
+  --app-theme-secondary-foreground: #f1ebe2;
+  --muted: #2b2723;
+  --app-theme-muted: #2b2723;
+
+  --foreground: #f1ebe2;
+  --contrast-foreground: #f1ebe2;
+  --app-theme-text: #f1ebe2;
+  --card-foreground: #f1ebe2;
+  --popover-foreground: #f1ebe2;
+  --toolbar-foreground: #f1ebe2;
+  --app-theme-toolbar-foreground: #f1ebe2;
+  --sidebar-foreground: #f1ebe2;
+  --contrast-sidebar-foreground: #f1ebe2;
+  --app-theme-sidebar-foreground: #f1ebe2;
+
+  --muted-foreground: #b4a99a;
+  --contrast-muted-foreground: #b4a99a;
+  --app-theme-muted-foreground: #b4a99a;
+  --secondary-label: #b4a99a;
+  --contrast-secondary-label: #b4a99a;
+  --app-theme-secondary-label: #b4a99a;
+  --sidebar-muted-foreground: #b4a99a;
+  --contrast-sidebar-muted-foreground: #b4a99a;
+  --app-theme-sidebar-muted-foreground: #b4a99a;
+  --placeholder: #94897b;
+  --app-theme-placeholder: #94897b;
+  --icon-muted: #b4a99a;
+  --app-theme-icon-muted: #b4a99a;
+
+  --sidebar-control-surface: #332e29;
+  --app-theme-sidebar-control-surface: #332e29;
+  --sidebar-row-hover: rgba(241, 235, 226, 0.06);
+  --contrast-sidebar-row-hover: rgba(241, 235, 226, 0.06);
+  --sidebar-row-active: rgba(241, 235, 226, 0.1);
+  --contrast-sidebar-row-active: rgba(241, 235, 226, 0.1);
+  --sidebar-row-selected: rgba(241, 235, 226, 0.08);
+  --contrast-sidebar-row-selected: rgba(241, 235, 226, 0.08);
+
   --border: transparent;
-  --contrast-border: rgba(241, 235, 226, 0.05);
+  --contrast-border: rgba(241, 235, 226, 0.06);
   --sidebar-border: transparent;
   --contrast-sidebar-border: transparent;
   --toolbar-border: transparent;
-  --input: var(--ember-elev, #332e29);
-  --ring: var(--ember-highlight, #f0a35e);
-  --primary: var(--ember-highlight, #f0a35e);
-  --primary-foreground: var(--ember-highlight-fg, #231e18);
-  --message-action: var(--ember-highlight, #f0a35e);
-  --message-action-foreground: var(--ember-highlight-fg, #231e18);
+  --input: #332e29;
+  --ring: #f0a35e;
+  --primary: #f0a35e;
+  --primary-foreground: #231e18;
+  --message-action: #f0a35e;
+  --message-action-foreground: #231e18;
 }
 
 html[data-ember-palette="graphite"]:not([data-ember-palette=""]) {
-  --background: var(--ember-bg, #141619);
-  --app-chrome-background: var(--ember-panel, #181b20);
-  --toolbar-background: var(--ember-bg, #141619);
-  --toolbar-foreground: var(--ember-text, #e6e9ed);
-  --card: var(--ember-panel, #1b1e23);
-  --surface-raised: var(--ember-elev, #23272e);
-  --popover: var(--ember-elev, #23272e);
-  --secondary: var(--ember-elev, #23272e);
-  --muted: var(--ember-panel, #1b1e23);
-  --sidebar: var(--ember-panel, #181b20);
-  --sidebar-foreground: var(--ember-text, #e6e9ed);
-  --sidebar-muted-foreground: var(--ember-dim, #8d96a1);
-  --sidebar-control-surface: var(--ember-elev, #23272e);
-  --sidebar-row-hover: color-mix(in srgb, #e6e9ed 6%, transparent);
-  --foreground: var(--ember-text, #e6e9ed);
-  --card-foreground: var(--ember-text, #e6e9ed);
-  --popover-foreground: var(--ember-text, #e6e9ed);
-  --muted-foreground: var(--ember-dim, #8d96a1);
-  --message-surface: var(--ember-panel, #1b1e23);
-  --message-foreground: var(--ember-text, #e6e9ed);
+  --background: #141619;
+  --app-theme-canvas: #141619;
+  --app-chrome-background: #141619;
+  --app-theme-chrome: #141619;
+  --sidebar: #141619;
+  --app-theme-sidebar: #141619;
+  --toolbar-background: #141619;
+  --app-theme-toolbar: #141619;
+  --card: #1b1e23;
+  --app-theme-surface: #1b1e23;
+  --surface-raised: #23272e;
+  --app-theme-surface-raised: #23272e;
+  --popover: #23272e;
+  --app-theme-surface-overlay: #23272e;
+  --secondary: #23272e;
+  --app-theme-secondary: #23272e;
+  --secondary-foreground: #e6e9ed;
+  --app-theme-secondary-foreground: #e6e9ed;
+  --muted: #1b1e23;
+  --app-theme-muted: #1b1e23;
+
+  --foreground: #e6e9ed;
+  --contrast-foreground: #e6e9ed;
+  --app-theme-text: #e6e9ed;
+  --card-foreground: #e6e9ed;
+  --popover-foreground: #e6e9ed;
+  --toolbar-foreground: #e6e9ed;
+  --app-theme-toolbar-foreground: #e6e9ed;
+  --sidebar-foreground: #e6e9ed;
+  --contrast-sidebar-foreground: #e6e9ed;
+  --app-theme-sidebar-foreground: #e6e9ed;
+
+  --muted-foreground: #8d96a1;
+  --contrast-muted-foreground: #8d96a1;
+  --app-theme-muted-foreground: #8d96a1;
+  --secondary-label: #8d96a1;
+  --contrast-secondary-label: #8d96a1;
+  --app-theme-secondary-label: #8d96a1;
+  --sidebar-muted-foreground: #8d96a1;
+  --contrast-sidebar-muted-foreground: #8d96a1;
+  --app-theme-sidebar-muted-foreground: #8d96a1;
+  --placeholder: #727b86;
+  --app-theme-placeholder: #727b86;
+  --icon-muted: #8d96a1;
+  --app-theme-icon-muted: #8d96a1;
+
+  --sidebar-control-surface: #23272e;
+  --app-theme-sidebar-control-surface: #23272e;
+  --sidebar-row-hover: rgba(230, 233, 237, 0.06);
+  --contrast-sidebar-row-hover: rgba(230, 233, 237, 0.06);
+  --sidebar-row-active: rgba(230, 233, 237, 0.1);
+  --contrast-sidebar-row-active: rgba(230, 233, 237, 0.1);
+  --sidebar-row-selected: rgba(230, 233, 237, 0.08);
+  --contrast-sidebar-row-selected: rgba(230, 233, 237, 0.08);
+
   --border: transparent;
-  --contrast-border: rgba(230, 233, 237, 0.05);
+  --contrast-border: rgba(230, 233, 237, 0.06);
   --sidebar-border: transparent;
   --contrast-sidebar-border: transparent;
   --toolbar-border: transparent;
-  --input: var(--ember-elev, #23272e);
-  --ring: var(--ember-highlight, #f0a35e);
-  --primary: var(--ember-highlight, #f0a35e);
-  --primary-foreground: var(--ember-highlight-fg, #161412);
-  --message-action: var(--ember-highlight, #f0a35e);
-  --message-action-foreground: var(--ember-highlight-fg, #161412);
+  --input: #23272e;
+  --ring: #f0a35e;
+  --primary: #f0a35e;
+  --primary-foreground: #161412;
+  --message-action: #f0a35e;
+  --message-action-foreground: #161412;
 }
 
 /* ============================================================================

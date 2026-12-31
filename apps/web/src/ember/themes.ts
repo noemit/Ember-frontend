@@ -116,6 +116,8 @@ export function applyEmberPalette(paletteId: EmberPaletteId = readEmberPaletteId
 
   const palette = EMBER_PALETTES.find((entry) => entry.id === paletteId) ?? EMBER_PALETTES[1]!;
   root.setAttribute("data-ember-palette", palette.id);
+  root.classList.toggle("dark", palette.dark);
+  root.style.colorScheme = palette.dark ? "dark" : "light";
   root.style.setProperty("--ember-bg", palette.bg);
   root.style.setProperty("--ember-panel", palette.panel);
   root.style.setProperty("--ember-elev", palette.elev);

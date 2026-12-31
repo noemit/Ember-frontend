@@ -6,14 +6,19 @@ import {
   resolveThreadListRowStatus,
 } from "@t3tools/client-runtime/state/thread-status";
 import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
-import { PlusIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ArchiveIcon, ImageIcon, PlusIcon, SparklesIcon } from "lucide-react";
+import { useEffect, useMemo, useState, type MouseEvent } from "react";
 
 import { ProjectFavicon } from "../components/ProjectFavicon";
 import { resolveThreadLastVisitedAt } from "../components/Sidebar.logic";
 import { RelativeTimeLabel } from "../components/sidebar/SidebarThreadRow";
 import { useUiStateStore } from "../uiStateStore";
 import { cn } from "~/lib/utils";
+import { EmberThreadBlob } from "./EmberThreadBlob";
+import {
+  setProjectAppIconMode,
+  useProjectAppIconModes,
+} from "./projectAppPrefsStore";
 
 interface ProjectAppEntry {
   readonly project: EnvironmentProject;
@@ -25,18 +30,50 @@ interface ProjectAppEntry {
   readonly hasActiveRoute: boolean;
 }
 
+interface AppContextMenuState {
+  readonly entry: ProjectAppEntry;
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface EmberProjectAppsRailProps {
   readonly projects: readonly EnvironmentProject[];
   readonly activeThreads: readonly EnvironmentThreadShell[];
   readonly projectDisplayNameByKey: ReadonlyMap<string, string>;
   readonly routeThreadKey: string | null;
   readonly onSelectThread: (threadRef: ScopedThreadRef) => void;
-  readonly onNewThread: (projectRef: ScopedProjectRef) => void;
+  readonly onNewThread: (projectRef: ScopedProjectRef, prompt?: string) => void;
+  readonly onArchiveThread: (threadRef: ScopedThreadRef) => void;
+}
+
+function buildUpdateIconPrompt(entry: ProjectAppEntry): string {
+  const iconTarget = entry.project.faviconPath || "project_icon.png";
+  return [
+    `I want to update the app icon for ${entry.displayName}.`,
+    `Target file: \`${iconTarget}\` (or the project's favicon if it already has one).`,
+    "Wait for my next message — I'm about to share details/directions on what to update the image to.",
+  ].join("\n\n");
 }
 
 export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
   const threadLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
+  const iconModes = useProjectAppIconModes();
   const [expandedProjects, setExpandedProjects] = useState<ReadonlySet<string>>(() => new Set());
+  const [contextMenu, setContextMenu] = useState<AppContextMenuState | null>(null);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const handleClose = () => setContextMenu(null);
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setContextMenu(null);
+    };
+    window.addEventListener("pointerdown", handleClose);
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      window.removeEventListener("pointerdown", handleClose);
+      window.removeEventListener("keydown", handleKey);
+    };
+  }, [contextMenu]);
 
   const { multiActiveProjects, appGridProjects } = useMemo(() => {
     const threadsByProjectKey = new Map<string, EnvironmentThreadShell[]>();
@@ -100,7 +137,6 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
       }
     }
 
-    // Sort promoted multi-session projects by unread/working/most-recent activity
     multi.sort((a, b) => {
       if (a.hasActiveRoute !== b.hasActiveRoute) return a.hasActiveRoute ? -1 : 1;
       if ((a.unreadCount > 0) !== (b.unreadCount > 0)) return a.unreadCount > 0 ? -1 : 1;
@@ -109,7 +145,6 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
       return bTop - aTop;
     });
 
-    // Sort app grid: unread first, then 1 active session, then alphabetical
     grid.sort((a, b) => {
       if ((a.unreadCount > 0) !== (b.unreadCount > 0)) return a.unreadCount > 0 ? -1 : 1;
       if (a.activeThreads.length !== b.activeThreads.length) {
@@ -136,6 +171,37 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
     }
   };
 
+  const handleProjectContextMenu = (entry: ProjectAppEntry, event: MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const x = Math.min(event.clientX, window.innerWidth - 210);
+    const y = Math.min(event.clientY, window.innerHeight - 140);
+    setContextMenu({ entry, x, y });
+  };
+
+  const renderAppIcon = (entry: ProjectAppEntry, size: "sm" | "md") => {
+    const useBlob = iconModes[entry.projectKey] === "blob";
+    if (useBlob) {
+      return (
+        <EmberThreadBlob
+          seed={entry.projectKey}
+          size={size === "sm" ? 26 : 34}
+          mood={entry.workingCount > 0 ? "thinking" : "idle"}
+        />
+      );
+    }
+    return (
+      <ProjectFavicon
+        project={entry.project}
+        className={
+          size === "sm"
+            ? "size-6 rounded-[6px] object-cover"
+            : "size-8 rounded-[8px] object-cover"
+        }
+      />
+    );
+  };
+
   return (
     <div
       data-ember-project-apps-rail="true"
@@ -155,6 +221,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
               <div
                 key={entry.projectKey}
                 className="flex flex-col gap-1 rounded-2xl bg-card/55 p-2"
+                onContextMenu={(event) => handleProjectContextMenu(entry, event)}
               >
                 {/* Project App Header */}
                 <div className="group/appheader flex items-center gap-2.5 px-0.5">
@@ -162,12 +229,9 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                     type="button"
                     onClick={() => handleOpenProjectApp(entry)}
                     className="relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] bg-secondary/80 shadow-xs transition-transform hover:scale-[1.03]"
-                    title={entry.displayName}
+                    title={`${entry.displayName} (right-click for icon options)`}
                   >
-                    <ProjectFavicon
-                      project={entry.project}
-                      className="size-6 rounded-[6px] object-cover"
-                    />
+                    {renderAppIcon(entry, "sm")}
                     {entry.unreadCount > 0 ? (
                       <span
                         aria-label={`${entry.unreadCount} unread`}
@@ -209,7 +273,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                   </button>
                 </div>
 
-                {/* Compact active session lines (no blobs) */}
+                {/* Compact active session lines (no blobs, with hover archive button) */}
                 <div className="mt-0.5 flex flex-col gap-0.5">
                   {visibleThreads.map((thread) => {
                     const ref = scopeThreadRef(thread.environmentId, thread.id);
@@ -230,36 +294,54 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                       status === "request";
 
                     return (
-                      <button
+                      <div
                         key={key}
-                        type="button"
-                        onClick={() => props.onSelectThread(ref)}
                         className={cn(
-                          "flex h-7 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-[12px] transition-colors",
+                          "group/sessionrow flex h-7 w-full items-center gap-1 rounded-lg pr-1 transition-colors",
                           isCurrent
                             ? "bg-secondary/90 font-medium text-foreground"
                             : "text-sidebar-foreground/85 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
                         )}
                       >
-                        <span
-                          className={cn(
-                            "size-1.5 shrink-0 rounded-full",
-                            isUnread
-                              ? "bg-red-500"
-                              : needsAttention
-                                ? "bg-amber-400"
-                                : isWorking
-                                  ? "animate-pulse bg-emerald-400"
-                                  : "bg-muted-foreground/30",
-                          )}
-                        />
-                        <span className="min-w-0 flex-1 truncate">{thread.title}</span>
-                        <span className="shrink-0 text-[10.5px] tabular-nums text-sidebar-muted-foreground/80">
+                        <button
+                          type="button"
+                          onClick={() => props.onSelectThread(ref)}
+                          className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-2 text-left text-[12px]"
+                        >
+                          <span
+                            className={cn(
+                              "size-1.5 shrink-0 rounded-full",
+                              isUnread
+                                ? "bg-red-500"
+                                : needsAttention
+                                  ? "bg-amber-400"
+                                  : isWorking
+                                    ? "animate-pulse bg-emerald-400"
+                                    : "bg-muted-foreground/30",
+                            )}
+                          />
+                          <span className="min-w-0 flex-1 truncate">{thread.title}</span>
+                        </button>
+
+                        <span className="shrink-0 pr-1 text-[10.5px] tabular-nums text-sidebar-muted-foreground/80 group-hover/sessionrow:hidden">
                           <RelativeTimeLabel
                             timestamp={resolveThreadActivityTimestamp(thread)}
                           />
                         </span>
-                      </button>
+
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            props.onArchiveThread(ref);
+                          }}
+                          title="Archive session"
+                          aria-label={`Archive ${thread.title}`}
+                          className="hidden size-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-sidebar-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground group-hover/sessionrow:inline-flex"
+                        >
+                          <ArchiveIcon className="size-3" />
+                        </button>
+                      </div>
                     );
                   })}
 
@@ -301,6 +383,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
           {appGridProjects.map((entry) => (
             <div
               key={entry.projectKey}
+              onContextMenu={(event) => handleProjectContextMenu(entry, event)}
               className="group/apptile relative flex flex-col items-center gap-1"
             >
               <button
@@ -308,18 +391,15 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                 onClick={() => handleOpenProjectApp(entry)}
                 title={
                   entry.activeThreads[0]
-                    ? `${entry.displayName} — ${entry.activeThreads[0].title}`
-                    : `${entry.displayName} — Start new session`
+                    ? `${entry.displayName} — ${entry.activeThreads[0].title} (right-click for options)`
+                    : `${entry.displayName} — Start new session (right-click for options)`
                 }
                 className={cn(
                   "relative flex size-12 cursor-pointer items-center justify-center rounded-[14px] bg-card/85 shadow-xs transition-all hover:scale-[1.04] hover:bg-secondary/90",
                   entry.hasActiveRoute && "ring-2 ring-primary/70",
                 )}
               >
-                <ProjectFavicon
-                  project={entry.project}
-                  className="size-8 rounded-[8px] object-cover"
-                />
+                {renderAppIcon(entry, "md")}
                 {entry.unreadCount > 0 ? (
                   <span
                     aria-label={`${entry.unreadCount} unread`}
@@ -353,6 +433,69 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
               </span>
             </div>
           ))}
+        </div>
+      ) : null}
+
+      {/* Right-click context menu for any project app */}
+      {contextMenu ? (
+        <div
+          role="menu"
+          onPointerDown={(event) => event.stopPropagation()}
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+          className="fixed z-50 flex w-48 flex-col gap-0.5 rounded-xl bg-popover p-1.5 text-xs text-popover-foreground shadow-xl ring-1 ring-foreground/10"
+        >
+          <div className="truncate px-2 py-1 text-[10.5px] font-semibold text-muted-foreground">
+            {contextMenu.entry.displayName}
+          </div>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              const { entry } = contextMenu;
+              setContextMenu(null);
+              props.onNewThread(
+                scopeProjectRef(entry.project.environmentId, entry.project.id),
+                buildUpdateIconPrompt(entry),
+              );
+            }}
+            className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-secondary"
+          >
+            <ImageIcon className="size-3.5 text-muted-foreground" />
+            <span>Update icon</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              const { entry } = contextMenu;
+              const isBlob = iconModes[entry.projectKey] === "blob";
+              setProjectAppIconMode(entry.projectKey, isBlob ? "auto" : "blob");
+              setContextMenu(null);
+            }}
+            className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-secondary"
+          >
+            <SparklesIcon className="size-3.5 text-muted-foreground" />
+            <span>
+              {iconModes[contextMenu.entry.projectKey] === "blob"
+                ? "Use project icon"
+                : "Use blob icon"}
+            </span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              const { entry } = contextMenu;
+              setContextMenu(null);
+              props.onNewThread(
+                scopeProjectRef(entry.project.environmentId, entry.project.id),
+              );
+            }}
+            className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-secondary"
+          >
+            <PlusIcon className="size-3.5 text-muted-foreground" />
+            <span>New session</span>
+          </button>
         </div>
       ) : null}
     </div>
