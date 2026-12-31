@@ -1,12 +1,43 @@
 import { useSyncExternalStore } from "react";
+import type { BlobStyle } from "./types";
 
 export type ProjectAppIconMode = "auto" | "blob";
 
+export interface ProjectAppBlobConfig {
+  readonly style: BlobStyle;
+  readonly color: string;
+  readonly seedIndex: number;
+}
+
+type StoredIconEntry = ProjectAppIconMode | ProjectAppBlobConfig;
+
 const STORAGE_KEY = "ember:project-app-icon-mode:v1";
 const listeners = new Set<() => void>();
-let cache: Record<string, ProjectAppIconMode> | null = null;
+let cache: Record<string, ProjectAppBlobConfig> | null = null;
 
-function readMap(): Record<string, ProjectAppIconMode> {
+function normalizeEntry(raw: unknown): ProjectAppBlobConfig | null {
+  if (raw === "blob") {
+    return { style: "mosaic", color: "", seedIndex: 0 };
+  }
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const obj = raw as Partial<ProjectAppBlobConfig>;
+    const style: BlobStyle =
+      obj.style === "mosaic" ||
+      obj.style === "buddy" ||
+      obj.style === "lava" ||
+      obj.style === "crystal"
+        ? obj.style
+        : "mosaic";
+    return {
+      style,
+      color: typeof obj.color === "string" ? obj.color : "",
+      seedIndex: typeof obj.seedIndex === "number" ? obj.seedIndex : 0,
+    };
+  }
+  return null;
+}
+
+function readMap(): Record<string, ProjectAppBlobConfig> {
   if (cache) return cache;
   if (typeof window === "undefined") {
     cache = {};
@@ -20,7 +51,12 @@ function readMap(): Record<string, ProjectAppIconMode> {
     }
     const parsed = JSON.parse(raw) as unknown;
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      cache = parsed as Record<string, ProjectAppIconMode>;
+      const normalized: Record<string, ProjectAppBlobConfig> = {};
+      for (const [k, v] of Object.entries(parsed as Record<string, StoredIconEntry>)) {
+        const entry = normalizeEntry(v);
+        if (entry) normalized[k] = entry;
+      }
+      cache = normalized;
       return cache;
     }
   } catch {
@@ -30,7 +66,7 @@ function readMap(): Record<string, ProjectAppIconMode> {
   return cache;
 }
 
-function writeMap(next: Record<string, ProjectAppIconMode>): void {
+function writeMap(next: Record<string, ProjectAppBlobConfig>): void {
   cache = next;
   if (typeof window !== "undefined") {
     try {
@@ -51,24 +87,22 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-export function getProjectAppIconMode(projectKey: string): ProjectAppIconMode {
-  return readMap()[projectKey] === "blob" ? "blob" : "auto";
-}
-
-export function setProjectAppIconMode(projectKey: string, mode: ProjectAppIconMode): void {
+export function setProjectAppBlobConfig(
+  projectKey: string,
+  config: ProjectAppBlobConfig | null,
+): void {
   const current = readMap();
-  if (mode === "auto") {
+  if (config === null) {
     if (!(projectKey in current)) return;
     const next = { ...current };
     delete next[projectKey];
     writeMap(next);
     return;
   }
-  if (current[projectKey] === "blob") return;
-  writeMap({ ...current, [projectKey]: "blob" });
+  writeMap({ ...current, [projectKey]: config });
 }
 
-export function useProjectAppIconModes(): Readonly<Record<string, ProjectAppIconMode>> {
+export function useProjectAppBlobConfigs(): Readonly<Record<string, ProjectAppBlobConfig>> {
   return useSyncExternalStore(subscribe, readMap, () => ({}));
 }
 
