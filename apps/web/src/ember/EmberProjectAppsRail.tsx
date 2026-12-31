@@ -8,6 +8,7 @@ import {
 import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
 import { ArchiveIcon, ImageIcon, MailIcon, MailOpenIcon, MessageSquareIcon, PencilIcon, PlusIcon, ShuffleIcon, SparklesIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
 
 import { ProjectFavicon } from "../components/ProjectFavicon";
 import { resolveThreadLastVisitedAt } from "../components/Sidebar.logic";
@@ -698,13 +699,14 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
         </div>
       ) : null}
 
-      {/* Right-click context menu for any session or project app */}
-      {contextMenu && contextMenu.kind === "session" ? (
+      {/* Right-click context menu portaled to document.body so the sidebar never clips it */}
+      {contextMenu && contextMenu.kind === "session" && typeof document !== "undefined"
+        ? createPortal(
         <div
           role="menu"
           onPointerDown={(event) => event.stopPropagation()}
           style={{ left: contextMenu.x, top: contextMenu.y }}
-          className="fixed z-50 flex w-48 flex-col gap-0.5 rounded-xl bg-popover p-1.5 text-xs text-popover-foreground shadow-xl ring-1 ring-foreground/10"
+          className="fixed z-[9999] flex w-48 flex-col gap-0.5 rounded-xl bg-popover p-1.5 text-xs text-popover-foreground shadow-xl ring-1 ring-foreground/10"
         >
           <div className="truncate px-2 py-1 text-[10.5px] font-semibold text-muted-foreground">
             {contextMenu.title}
@@ -738,15 +740,17 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
             <ArchiveIcon className="size-3.5 text-muted-foreground" />
             <span>Archive session</span>
           </button>
-        </div>
+        </div>,
+        document.body,
       ) : null}
 
-      {contextMenu && contextMenu.kind === "project" ? (
+      {contextMenu && contextMenu.kind === "project" && typeof document !== "undefined"
+        ? createPortal(
         <div
           role="menu"
           onPointerDown={(event) => event.stopPropagation()}
           style={{ left: contextMenu.x, top: contextMenu.y }}
-          className="fixed z-50 flex w-48 flex-col gap-0.5 rounded-xl bg-popover p-1.5 text-xs text-popover-foreground shadow-xl ring-1 ring-foreground/10"
+          className="fixed z-[9999] flex w-52 flex-col gap-0.5 rounded-xl bg-popover p-1.5 text-xs text-popover-foreground shadow-xl ring-1 ring-foreground/10"
         >
           <div className="truncate px-2 py-1 text-[10.5px] font-semibold text-muted-foreground">
             {contextMenu.entry.displayName}
@@ -930,7 +934,8 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
             <PlusIcon className="size-3.5 text-muted-foreground" />
             <span>New session</span>
           </button>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </div>
   );
