@@ -7,10 +7,13 @@ import {
 } from "@t3tools/client-runtime/state/thread-status";
 import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
 import { ArchiveIcon, ImageIcon, MailIcon, MailOpenIcon, MessageSquareIcon, PencilIcon, PlusIcon, ShuffleIcon, SparklesIcon } from "lucide-react";
+import { useAtomValue } from "@effect/atom-react";
+import { isProjectFaviconFallbackUrl } from "@t3tools/shared/projectFavicon";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 
 import { ProjectFavicon } from "../components/ProjectFavicon";
+import { projectFaviconUrlAtom } from "../state/assets";
 import { resolveThreadLastVisitedAt } from "../components/Sidebar.logic";
 import { RelativeTimeLabel } from "../components/sidebar/SidebarThreadRow";
 import { useUiStateStore } from "../uiStateStore";
@@ -76,6 +79,34 @@ type ContextMenuState =
       readonly y: number;
       readonly showBlobPicker?: boolean;
     };
+
+function ProjectDefaultIconMenuItem({
+  entry,
+  onChoose,
+}: {
+  readonly entry: ProjectAppEntry;
+  readonly onChoose: () => void;
+}) {
+  const src = useAtomValue(
+    projectFaviconUrlAtom({
+      environmentId: entry.project.environmentId,
+      cwd: entry.project.workspaceRoot,
+      faviconPath: entry.project.faviconPath ?? null,
+    }),
+  );
+  if (!src || isProjectFaviconFallbackUrl(src)) return null;
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onChoose}
+      className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-secondary"
+    >
+      <ImageIcon className="size-3.5 text-muted-foreground" />
+      <span>Change to default project icon</span>
+    </button>
+  );
+}
 
 export interface EmberProjectAppsRailProps {
   readonly projects: readonly EnvironmentProject[];
@@ -1160,6 +1191,15 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
               {blobConfigs[contextMenu.entry.projectKey] ? "Customize blob icon…" : "Use blob icon…"}
             </span>
           </button>
+          {blobConfigs[contextMenu.entry.projectKey] ? (
+            <ProjectDefaultIconMenuItem
+              entry={contextMenu.entry}
+              onChoose={() => {
+                setProjectAppBlobConfig(contextMenu.entry.projectKey, null);
+                setContextMenu(null);
+              }}
+            />
+          ) : null}
 
           {contextMenu.showBlobPicker ? (() => {
             const projectKey = contextMenu.entry.projectKey;

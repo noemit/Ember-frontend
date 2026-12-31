@@ -34,13 +34,6 @@ function DynamicProjectIconFallback() {
 
 const DEFERRED_FAVICON_SETTLE_MS = 50;
 
-const EMBER_PROJECT_ICON_CANDIDATES = [
-  "project_icon.png",
-  "public/project_icon.png",
-  "assets/project_icon.png",
-  "icon.png",
-] as const;
-
 export type ProjectFaviconProject = Pick<
   EnvironmentProject,
   "environmentId" | "workspaceRoot" | "title" | "faviconPath" | "projectIcon"
@@ -186,16 +179,6 @@ function AutomaticProjectFavicon(input: ProjectFaviconProps) {
   const monogramTitle = input.monogramTitle ?? project.title;
 
   if (!src || isProjectFaviconFallbackUrl(src)) {
-    if (!project.faviconPath) {
-      return (
-        <EmberProjectIconFallbackProbe
-          {...input}
-          candidateIndex={0}
-          monogramTitle={monogramTitle}
-          fallbackIcon={FallbackIcon}
-        />
-      );
-    }
     const [nextProject, ...laterProjects] = input.fallbackProjects ?? [];
     if (nextProject) {
       return (
@@ -231,71 +214,6 @@ function AutomaticProjectFavicon(input: ProjectFaviconProps) {
       fallbackIcon={FallbackIcon}
       fallbackProjectName={monogramTitle}
       // An icon too large to cache inline loads from a signed URL that expires.
-      onRemoteLoadError={() => refreshProjectFaviconUrl(target)}
-    />
-  );
-}
-
-function EmberProjectIconFallbackProbe(
-  input: ProjectFaviconProps & {
-    readonly candidateIndex: number;
-    readonly monogramTitle: string;
-    readonly fallbackIcon: ComponentType<{ className?: string }>;
-  },
-) {
-  const candidatePath = EMBER_PROJECT_ICON_CANDIDATES[input.candidateIndex];
-  const { project } = input;
-  const target = {
-    environmentId: project.environmentId,
-    cwd: project.workspaceRoot,
-    faviconPath: candidatePath ?? null,
-  };
-  const src = useAtomValue(projectFaviconUrlAtom(target));
-
-  if (!candidatePath) {
-    const [nextProject, ...laterProjects] = input.fallbackProjects ?? [];
-    if (nextProject) {
-      return (
-        <ProjectFavicon
-          project={nextProject}
-          className={input.className}
-          fallbackIcon={input.fallbackIcon}
-          fallbackProjects={laterProjects}
-          monogramTitle={input.monogramTitle}
-        />
-      );
-    }
-    return (
-      <ProjectFaviconFallback
-        className={input.className}
-        icon={input.fallbackIcon}
-        projectName={input.monogramTitle}
-      />
-    );
-  }
-
-  if (!src || isProjectFaviconFallbackUrl(src)) {
-    return (
-      <EmberProjectIconFallbackProbe
-        {...input}
-        candidateIndex={input.candidateIndex + 1}
-      />
-    );
-  }
-
-  const cacheKey = getProjectFaviconResourceKey(
-    project.environmentId,
-    project.workspaceRoot,
-    candidatePath,
-  );
-
-  return (
-    <ProjectFaviconImage
-      key={cacheKey}
-      src={src}
-      className={input.className}
-      fallbackIcon={input.fallbackIcon}
-      fallbackProjectName={input.monogramTitle}
       onRemoteLoadError={() => refreshProjectFaviconUrl(target)}
     />
   );
