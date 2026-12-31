@@ -7,9 +7,20 @@
   --ember-sparkle: #38bdf8;
   --ember-diamond: #67e8f9;
   --ember-gold: #f5b942;
-  /* Full-width center chat */
-  --chat-content-max-width: 100%;
-  --html-preview-max-width: 100%;
+}
+
+/* Force full-width center chat across every thread, draft, and chat-width setting */
+:root,
+html[data-chat-width],
+html[data-html-preview-width] {
+  --chat-content-max-width: 100% !important;
+  --html-preview-max-width: 100% !important;
+}
+
+.chat-content-lane,
+[data-chat-composer-form="true"],
+[data-slot="composer-shell"] {
+  max-width: 100% !important;
 }
 
 /* Always soften T3's heavy border tokens, even when System palette is chosen */
