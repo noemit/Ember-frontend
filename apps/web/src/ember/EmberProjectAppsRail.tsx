@@ -6,7 +6,7 @@ import {
   resolveThreadListRowStatus,
 } from "@t3tools/client-runtime/state/thread-status";
 import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
-import { ArchiveIcon, ImageIcon, PlusIcon, SparklesIcon } from "lucide-react";
+import { ArchiveIcon, ImageIcon, MessageSquareIcon, PlusIcon, SparklesIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 
 import { ProjectFavicon } from "../components/ProjectFavicon";
@@ -14,13 +14,14 @@ import { resolveThreadLastVisitedAt } from "../components/Sidebar.logic";
 import { RelativeTimeLabel } from "../components/sidebar/SidebarThreadRow";
 import { useUiStateStore } from "../uiStateStore";
 import { cn } from "~/lib/utils";
-import { EmberThreadBlob } from "./EmberThreadBlob";
+import { EmberThreadBlob, emberThreadBlobColor, useEmberBlobStyle } from "./EmberThreadBlob";
 import {
   setProjectAppIconMode,
   useProjectAppIconModes,
 } from "./projectAppPrefsStore";
 
 interface ProjectAppEntry {
+  readonly kind: "project";
   readonly project: EnvironmentProject;
   readonly projectKey: string;
   readonly displayName: string;
@@ -29,6 +30,19 @@ interface ProjectAppEntry {
   readonly workingCount: number;
   readonly hasActiveRoute: boolean;
 }
+
+interface StandaloneSessionAppEntry {
+  readonly kind: "standalone-session";
+  readonly key: string;
+  readonly thread: EnvironmentThreadShell;
+  readonly displayName: string;
+  readonly isUnread: boolean;
+  readonly isWorking: boolean;
+  readonly isCurrent: boolean;
+  readonly sessionColor: string;
+}
+
+type GridAppEntry = ProjectAppEntry | StandaloneSessionAppEntry;
 
 interface AppContextMenuState {
   readonly entry: ProjectAppEntry;
@@ -46,6 +60,15 @@ export interface EmberProjectAppsRailProps {
   readonly onArchiveThread: (threadRef: ScopedThreadRef) => void;
 }
 
+function isNoProjectBucket(project: EnvironmentProject, displayName: string): boolean {
+  const normalized = displayName.trim().toLowerCase();
+  if (normalized === "no project" || normalized === "scratch") return true;
+  if (project.workspaceRoot.includes("/.t3/scratch") || project.workspaceRoot.includes("\\.t3\\scratch")) {
+    return true;
+  }
+  return false;
+}
+
 function buildUpdateIconPrompt(entry: ProjectAppEntry): string {
   const iconTarget = entry.project.faviconPath || "project_icon.png";
   return [
@@ -58,6 +81,7 @@ function buildUpdateIconPrompt(entry: ProjectAppEntry): string {
 export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
   const threadLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
   const iconModes = useProjectAppIconModes();
+  const blobStyle = useEmberBlobStyle();
   const [expandedProjects, setExpandedProjects] = useState<ReadonlySet<string>>(() => new Set());
   const [contextMenu, setContextMenu] = useState<AppContextMenuState | null>(null);
 
@@ -75,20 +99,40 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
     };
   }, [contextMenu]);
 
-  const { multiActiveProjects, appGridProjects } = useMemo(() => {
+  const { multiActiveProjects, appGridEntries } = useMemo(() => {
     const threadsByProjectKey = new Map<string, EnvironmentThreadShell[]>();
+    const knownProjectKeys = new Set<string>();
+    const noProjectKeys = new Set<string>();
+
+    for (const project of props.projects) {
+      if (project.archivedAt !== null) continue;
+      const projectKey = `${project.environmentId}:${project.id}`;
+      const displayName = props.projectDisplayNameByKey.get(projectKey) ?? project.title;
+      knownProjectKeys.add(projectKey);
+      if (isNoProjectBucket(project, displayName)) {
+        noProjectKeys.add(projectKey);
+      }
+    }
+
+    const standaloneThreads: EnvironmentThreadShell[] = [];
     for (const thread of props.activeThreads) {
       if (thread.archivedAt !== null) continue;
       const key = `${thread.environmentId}:${thread.projectId}`;
+      if (!knownProjectKeys.has(key) || noProjectKeys.has(key)) {
+        standaloneThreads.push(thread);
+        continue;
+      }
       const list = threadsByProjectKey.get(key);
       if (list) list.push(thread);
       else threadsByProjectKey.set(key, [thread]);
     }
 
-    const entries: ProjectAppEntry[] = [];
+    const projectEntries: ProjectAppEntry[] = [];
     for (const project of props.projects) {
       if (project.archivedAt !== null) continue;
       const projectKey = `${project.environmentId}:${project.id}`;
+      if (noProjectKeys.has(projectKey)) continue;
+
       const projectThreads = (threadsByProjectKey.get(projectKey) ?? []).toSorted((a, b) => {
         const aTime = Date.parse(resolveThreadActivityTimestamp(a) ?? "") || 0;
         const bTime = Date.parse(resolveThreadActivityTimestamp(b) ?? "") || 0;
@@ -116,7 +160,8 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
         }
       }
 
-      entries.push({
+      projectEntries.push({
+        kind: "project",
         project,
         projectKey,
         displayName: props.projectDisplayNameByKey.get(projectKey) ?? project.title,
@@ -127,9 +172,38 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
       });
     }
 
+    const standaloneEntries: StandaloneSessionAppEntry[] = standaloneThreads
+      .toSorted((a, b) => {
+        const aTime = Date.parse(resolveThreadActivityTimestamp(a) ?? "") || 0;
+        const bTime = Date.parse(resolveThreadActivityTimestamp(b) ?? "") || 0;
+        return bTime - aTime;
+      })
+      .map((thread) => {
+        const ref = scopeThreadRef(thread.environmentId, thread.id);
+        const key = scopedThreadKey(ref);
+        const lastVisitedAt = resolveThreadLastVisitedAt(
+          thread.lastVisitedAt,
+          threadLastVisitedAtById[key],
+        );
+        const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
+        const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
+        const isWorking =
+          status === "working" || status === "connecting" || status === "preparing";
+        return {
+          kind: "standalone-session",
+          key,
+          thread,
+          displayName: thread.title?.trim() || "Session",
+          isUnread,
+          isWorking,
+          isCurrent: key === props.routeThreadKey,
+          sessionColor: emberThreadBlobColor(thread.id, blobStyle),
+        };
+      });
+
     const multi: ProjectAppEntry[] = [];
-    const grid: ProjectAppEntry[] = [];
-    for (const entry of entries) {
+    const grid: GridAppEntry[] = [...standaloneEntries];
+    for (const entry of projectEntries) {
       if (entry.activeThreads.length >= 2) {
         multi.push(entry);
       } else {
@@ -146,20 +220,23 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
     });
 
     grid.sort((a, b) => {
-      if ((a.unreadCount > 0) !== (b.unreadCount > 0)) return a.unreadCount > 0 ? -1 : 1;
-      if (a.activeThreads.length !== b.activeThreads.length) {
-        return b.activeThreads.length - a.activeThreads.length;
-      }
+      const aUnread = a.kind === "project" ? a.unreadCount > 0 : a.isUnread;
+      const bUnread = b.kind === "project" ? b.unreadCount > 0 : b.isUnread;
+      if (aUnread !== bUnread) return aUnread ? -1 : 1;
+      const aActive = a.kind === "project" ? a.activeThreads.length : 1;
+      const bActive = b.kind === "project" ? b.activeThreads.length : 1;
+      if (aActive !== bActive) return bActive - aActive;
       return a.displayName.localeCompare(b.displayName);
     });
 
-    return { multiActiveProjects: multi, appGridProjects: grid };
+    return { multiActiveProjects: multi, appGridEntries: grid };
   }, [
     props.projects,
     props.activeThreads,
     props.projectDisplayNameByKey,
     props.routeThreadKey,
     threadLastVisitedAtById,
+    blobStyle,
   ]);
 
   const handleOpenProjectApp = (entry: ProjectAppEntry) => {
@@ -187,6 +264,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
           seed={entry.projectKey}
           size={size === "sm" ? 26 : 34}
           mood={entry.workingCount > 0 ? "thinking" : "idle"}
+          styleOverride={blobStyle === "none" ? "mosaic" : blobStyle}
         />
       );
     }
@@ -273,7 +351,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                   </button>
                 </div>
 
-                {/* Compact active session lines (no blobs, with hover archive button) */}
+                {/* Compact active session lines (tinted with per-session color, hover archive) */}
                 <div className="mt-0.5 flex flex-col gap-0.5">
                   {visibleThreads.map((thread) => {
                     const ref = scopeThreadRef(thread.environmentId, thread.id);
@@ -292,21 +370,30 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                       status === "input" ||
                       status === "action" ||
                       status === "request";
+                    const sessionColor = emberThreadBlobColor(thread.id, blobStyle);
 
                     return (
                       <div
                         key={key}
+                        style={{
+                          backgroundColor: isCurrent
+                            ? `color-mix(in srgb, ${sessionColor} 22%, transparent)`
+                            : `color-mix(in srgb, ${sessionColor} 9%, transparent)`,
+                          boxShadow: isCurrent
+                            ? `inset 2.5px 0 0 ${sessionColor}`
+                            : `inset 2px 0 0 color-mix(in srgb, ${sessionColor} 65%, transparent)`,
+                        }}
                         className={cn(
                           "group/sessionrow flex h-7 w-full items-center gap-1 rounded-lg pr-1 transition-colors",
                           isCurrent
-                            ? "bg-secondary/90 font-medium text-foreground"
-                            : "text-sidebar-foreground/85 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
+                            ? "font-medium text-foreground"
+                            : "text-sidebar-foreground/90 hover:text-sidebar-foreground",
                         )}
                       >
                         <button
                           type="button"
                           onClick={() => props.onSelectThread(ref)}
-                          className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-2 text-left text-[12px]"
+                          className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-2.5 text-left text-[12px]"
                         >
                           <span
                             className={cn(
@@ -317,8 +404,13 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                                   ? "bg-amber-400"
                                   : isWorking
                                     ? "animate-pulse bg-emerald-400"
-                                    : "bg-muted-foreground/30",
+                                    : "",
                             )}
+                            style={
+                              !isUnread && !needsAttention && !isWorking
+                                ? { backgroundColor: sessionColor }
+                                : undefined
+                            }
                           />
                           <span className="min-w-0 flex-1 truncate">{thread.title}</span>
                         </button>
@@ -377,62 +469,142 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
         </div>
       ) : null}
 
-      {/* App Launcher Grid for all other projects */}
-      {appGridProjects.length > 0 ? (
+      {/* App Launcher Grid for all other projects + standalone no-project sessions */}
+      {appGridEntries.length > 0 ? (
         <div className="grid grid-cols-3 gap-x-1.5 gap-y-2.5 pt-0.5">
-          {appGridProjects.map((entry) => (
-            <div
-              key={entry.projectKey}
-              onContextMenu={(event) => handleProjectContextMenu(entry, event)}
-              className="group/apptile relative flex flex-col items-center gap-1"
-            >
-              <button
-                type="button"
-                onClick={() => handleOpenProjectApp(entry)}
-                title={
-                  entry.activeThreads[0]
-                    ? `${entry.displayName} — ${entry.activeThreads[0].title} (right-click for options)`
-                    : `${entry.displayName} — Start new session (right-click for options)`
-                }
-                className={cn(
-                  "relative flex size-12 cursor-pointer items-center justify-center rounded-[14px] bg-card/85 shadow-xs transition-all hover:scale-[1.04] hover:bg-secondary/90",
-                  entry.hasActiveRoute && "ring-2 ring-primary/70",
-                )}
-              >
-                {renderAppIcon(entry, "md")}
-                {entry.unreadCount > 0 ? (
-                  <span
-                    aria-label={`${entry.unreadCount} unread`}
-                    className="absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white shadow-sm"
+          {appGridEntries.map((entry) => {
+            if (entry.kind === "standalone-session") {
+              const ref = scopeThreadRef(entry.thread.environmentId, entry.thread.id);
+              return (
+                <div
+                  key={entry.key}
+                  className="group/apptile relative flex flex-col items-center gap-1"
+                >
+                  <button
+                    type="button"
+                    onClick={() => props.onSelectThread(ref)}
+                    title={entry.displayName}
+                    style={{
+                      backgroundColor: `color-mix(in srgb, ${entry.sessionColor} 20%, var(--card))`,
+                      boxShadow: entry.isCurrent
+                        ? `0 0 0 2px ${entry.sessionColor}`
+                        : `0 0 0 1.5px color-mix(in srgb, ${entry.sessionColor} 65%, transparent)`,
+                    }}
+                    className="relative flex size-12 cursor-pointer items-center justify-center rounded-[14px] shadow-xs transition-all hover:scale-[1.04]"
                   >
-                    {entry.unreadCount}
+                    {blobStyle === "none" ? (
+                      <MessageSquareIcon
+                        className="size-5"
+                        style={{ color: entry.sessionColor }}
+                      />
+                    ) : (
+                      <EmberThreadBlob
+                        seed={entry.thread.id}
+                        size={32}
+                        mood={entry.isWorking ? "thinking" : "idle"}
+                      />
+                    )}
+                    {entry.isUnread ? (
+                      <span
+                        aria-label="Unread"
+                        className="absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white shadow-sm"
+                      >
+                        1
+                      </span>
+                    ) : entry.isWorking ? (
+                      <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-emerald-400 ring-2 ring-sidebar" />
+                    ) : null}
+                  </button>
+
+                  {/* Quick archive button on hover */}
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      props.onArchiveThread(ref);
+                    }}
+                    title={`Archive ${entry.displayName}`}
+                    aria-label={`Archive ${entry.displayName}`}
+                    className="absolute top-8 right-1 inline-flex size-4.5 cursor-pointer items-center justify-center rounded-full bg-secondary text-foreground opacity-0 shadow-xs transition-opacity hover:bg-destructive hover:text-destructive-foreground group-hover/apptile:opacity-100"
+                  >
+                    <ArchiveIcon className="size-2.5" />
+                  </button>
+
+                  <span className="w-full truncate px-0.5 text-center text-[10.5px] leading-tight text-sidebar-foreground/85">
+                    {entry.displayName}
                   </span>
-                ) : entry.workingCount > 0 ? (
-                  <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-emerald-400 ring-2 ring-sidebar" />
-                ) : null}
-              </button>
+                </div>
+              );
+            }
 
-              {/* Quick + button on hover to start a new thread in this app */}
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  props.onNewThread(
-                    scopeProjectRef(entry.project.environmentId, entry.project.id),
-                  );
-                }}
-                title={`New session in ${entry.displayName}`}
-                aria-label={`New session in ${entry.displayName}`}
-                className="absolute top-8 right-1 inline-flex size-4.5 cursor-pointer items-center justify-center rounded-full bg-secondary text-foreground opacity-0 shadow-xs transition-opacity hover:bg-primary hover:text-primary-foreground group-hover/apptile:opacity-100"
+            const singleSessionColor =
+              entry.activeThreads.length === 1
+                ? emberThreadBlobColor(entry.activeThreads[0]!.id, blobStyle)
+                : null;
+
+            return (
+              <div
+                key={entry.projectKey}
+                onContextMenu={(event) => handleProjectContextMenu(entry, event)}
+                className="group/apptile relative flex flex-col items-center gap-1"
               >
-                <PlusIcon className="size-2.5" />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => handleOpenProjectApp(entry)}
+                  title={
+                    entry.activeThreads[0]
+                      ? `${entry.displayName} — ${entry.activeThreads[0].title} (right-click for options)`
+                      : `${entry.displayName} — Start new session (right-click for options)`
+                  }
+                  style={
+                    singleSessionColor
+                      ? {
+                          boxShadow: entry.hasActiveRoute
+                            ? `0 0 0 2.5px ${singleSessionColor}`
+                            : `0 0 0 1.5px color-mix(in srgb, ${singleSessionColor} 75%, transparent)`,
+                        }
+                      : undefined
+                  }
+                  className={cn(
+                    "relative flex size-12 cursor-pointer items-center justify-center rounded-[14px] bg-card/85 shadow-xs transition-all hover:scale-[1.04] hover:bg-secondary/90",
+                    !singleSessionColor && entry.hasActiveRoute && "ring-2 ring-primary/70",
+                  )}
+                >
+                  {renderAppIcon(entry, "md")}
+                  {entry.unreadCount > 0 ? (
+                    <span
+                      aria-label={`${entry.unreadCount} unread`}
+                      className="absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white shadow-sm"
+                    >
+                      {entry.unreadCount}
+                    </span>
+                  ) : entry.workingCount > 0 ? (
+                    <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-emerald-400 ring-2 ring-sidebar" />
+                  ) : null}
+                </button>
 
-              <span className="w-full truncate px-0.5 text-center text-[10.5px] leading-tight text-sidebar-foreground/85">
-                {entry.displayName}
-              </span>
-            </div>
-          ))}
+                {/* Quick + button on hover to start a new thread in this app */}
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    props.onNewThread(
+                      scopeProjectRef(entry.project.environmentId, entry.project.id),
+                    );
+                  }}
+                  title={`New session in ${entry.displayName}`}
+                  aria-label={`New session in ${entry.displayName}`}
+                  className="absolute top-8 right-1 inline-flex size-4.5 cursor-pointer items-center justify-center rounded-full bg-secondary text-foreground opacity-0 shadow-xs transition-opacity hover:bg-primary hover:text-primary-foreground group-hover/apptile:opacity-100"
+                >
+                  <PlusIcon className="size-2.5" />
+                </button>
+
+                <span className="w-full truncate px-0.5 text-center text-[10.5px] leading-tight text-sidebar-foreground/85">
+                  {entry.displayName}
+                </span>
+              </div>
+            );
+          })}
         </div>
       ) : null}
 

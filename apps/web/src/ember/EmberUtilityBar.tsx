@@ -180,7 +180,7 @@ export function EmberUtilityBar() {
                       : "bg-secondary/60 text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {style}
+                  {style === "none" ? "No blob" : style}
                 </button>
               ))}
             </div>
