@@ -405,42 +405,31 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                     return (
                       <div
                         key={key}
-                        style={{
-                          backgroundColor: isCurrent
-                            ? `color-mix(in srgb, ${sessionColor} 22%, transparent)`
-                            : `color-mix(in srgb, ${sessionColor} 9%, transparent)`,
-                          boxShadow: isCurrent
-                            ? `inset 2.5px 0 0 ${sessionColor}`
-                            : `inset 2px 0 0 color-mix(in srgb, ${sessionColor} 65%, transparent)`,
-                        }}
                         className={cn(
                           "group/sessionrow flex h-7 w-full items-center gap-1 rounded-lg pr-1 transition-colors",
                           isCurrent
-                            ? "font-medium text-foreground"
-                            : "text-sidebar-foreground/90 hover:text-sidebar-foreground",
+                            ? "bg-secondary/90 font-medium text-foreground"
+                            : "text-sidebar-foreground/85 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
                         )}
                       >
                         <button
                           type="button"
                           onClick={() => props.onSelectThread(ref)}
-                          className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-2.5 text-left text-[12px]"
+                          className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-2 text-left text-[12px]"
                         >
                           <span
                             className={cn(
-                              "size-1.5 shrink-0 rounded-full",
-                              isUnread
-                                ? "bg-red-500"
-                                : needsAttention
-                                  ? "bg-amber-400"
-                                  : isWorking
-                                    ? "animate-pulse bg-emerald-400"
-                                    : "",
+                              "size-2 shrink-0 rounded-full border-[1.5px]",
+                              isWorking && "animate-pulse",
                             )}
-                            style={
-                              !isUnread && !needsAttention && !isWorking
-                                ? { backgroundColor: sessionColor }
-                                : undefined
-                            }
+                            style={{
+                              borderColor: needsAttention ? "#fbbf24" : sessionColor,
+                              backgroundColor: isUnread
+                                ? needsAttention
+                                  ? "#fbbf24"
+                                  : sessionColor
+                                : "transparent",
+                            }}
                           />
                           <span className="min-w-0 flex-1 truncate">{thread.title}</span>
                         </button>
@@ -555,7 +544,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                     }}
                     title={`Archive ${entry.displayName}`}
                     aria-label={`Archive ${entry.displayName}`}
-                    className="absolute top-8 right-1 inline-flex size-4.5 cursor-pointer items-center justify-center rounded-full bg-secondary text-foreground opacity-0 shadow-xs transition-opacity hover:bg-destructive hover:text-destructive-foreground group-hover/apptile:opacity-100"
+                    className="absolute top-8 right-1 inline-flex size-4.5 cursor-pointer items-center justify-center rounded-full bg-secondary text-foreground opacity-0 shadow-xs transition-all hover:bg-red-500 hover:text-white group-hover/apptile:opacity-100"
                   >
                     <ArchiveIcon className="size-2.5" />
                   </button>

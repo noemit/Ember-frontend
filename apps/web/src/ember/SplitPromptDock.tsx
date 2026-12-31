@@ -16,7 +16,7 @@ import {
   Trash2Icon,
   XIcon,
 } from "lucide-react";
-import { useState, type CSSProperties, type DragEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { useMessages } from "gt-react";
 
 import { useQuietThreadProjection } from "../state/entities";
@@ -70,8 +70,44 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
 
   const activeSaved = scope === "global" ? globalPrompts : threadPrompts;
   const totalSaved = threadPrompts.length + globalPrompts.length;
+  const hasAnyPrompt = queued.length > 0 || totalSaved > 0;
+  const hasAnyHelper = subagents.length > 0;
+  const hasUltra = props.ultraDelegatorMode !== "off";
+  const hasAnything = hasAnyPrompt || hasAnyHelper || hasUltra;
+
+  const prevQueuedRef = useRef(queued.length);
+  const prevSavedRef = useRef(totalSaved);
+  const prevSubagentsRef = useRef(subagents.length);
+
+  useEffect(() => {
+    const queuedAdded = queued.length > prevQueuedRef.current;
+    const savedAdded = totalSaved > prevSavedRef.current;
+    const helperAdded = subagents.length > prevSubagentsRef.current;
+    prevQueuedRef.current = queued.length;
+    prevSavedRef.current = totalSaved;
+    prevSubagentsRef.current = subagents.length;
+
+    if (queuedAdded || savedAdded) {
+      setTab("prompts");
+      setFolded(false);
+    } else if (helperAdded) {
+      setTab("helpers");
+      setFolded(false);
+    }
+  }, [queued.length, totalSaved, subagents.length]);
+
+  if (!hasAnything) return null;
+
   const activeTab = tab;
   const glowColor = emberThreadBlobColor(props.threadId);
+  const queueBadge =
+    queued.length > 0 && totalSaved > 0
+      ? `${queued.length} · ${totalSaved}`
+      : queued.length > 0
+        ? String(queued.length)
+        : totalSaved > 0
+          ? String(totalSaved)
+          : null;
 
   const handleMove = async (runId: RunId, beforeRunId: RunId | null) => {
     if (busyRunId !== null) return;
@@ -213,37 +249,43 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
             )}
           >
             <span>Queue</span>
-            <span className="tabular-nums text-[10.5px] font-normal text-muted-foreground">
-              {queued.length} · {totalSaved}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "helpers"}
-            onClick={() => {
-              if (activeTab === "helpers") setFolded((f) => !f);
-              else {
-                setTab("helpers");
-                setFolded(false);
-              }
-            }}
-            className={cn(
-              "relative flex h-7 cursor-pointer items-center gap-1.5 px-2 text-[11.5px] transition-colors",
-              activeTab === "helpers" && !folded
-                ? "font-medium text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-px after:bg-foreground/60"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <span>Helpers</span>
-            <span className="tabular-nums text-[10.5px] font-normal text-muted-foreground">
-              {subagents.length}
-            </span>
-            {subagents.some((s) => s.status === "running") ? (
-              <span className="size-1.5 rounded-full bg-emerald-400" />
+            {queueBadge ? (
+              <span className="tabular-nums text-[10.5px] font-normal text-muted-foreground">
+                {queueBadge}
+              </span>
             ) : null}
           </button>
+
+          {hasAnyHelper || hasUltra ? (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "helpers"}
+              onClick={() => {
+                if (activeTab === "helpers") setFolded((f) => !f);
+                else {
+                  setTab("helpers");
+                  setFolded(false);
+                }
+              }}
+              className={cn(
+                "relative flex h-7 cursor-pointer items-center gap-1.5 px-2 text-[11.5px] transition-colors",
+                activeTab === "helpers" && !folded
+                  ? "font-medium text-foreground after:absolute after:inset-x-2 after:bottom-0 after:h-px after:bg-foreground/60"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <span>Helpers</span>
+              {subagents.length > 0 ? (
+                <span className="tabular-nums text-[10.5px] font-normal text-muted-foreground">
+                  {subagents.length}
+                </span>
+              ) : null}
+              {subagents.some((s) => s.status === "running") ? (
+                <span className="size-1.5 rounded-full bg-emerald-400" />
+              ) : null}
+            </button>
+          ) : null}
 
           {props.ultraDelegatorMode !== "off" ? (
             <span
@@ -270,7 +312,14 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
         </button>
       </div>
 
-      {folded ? null : activeTab === "helpers" ? (
+      <div
+        className={cn(
+          "grid transition-[grid-template-rows,opacity] duration-200 ease-out",
+          folded ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100",
+        )}
+      >
+      <div className="overflow-hidden">
+      {activeTab === "helpers" ? (
         <div className="flex flex-col divide-y divide-foreground/6 pt-1 pb-0.5">
           {subagents.length === 0 ? (
             <div className="px-2 py-2 text-[11.5px] text-muted-foreground">
@@ -313,7 +362,9 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
           <div className="flex min-w-0 flex-col sm:pr-2.5">
             <div className="flex items-center justify-between px-1.5 pb-1 text-[10.5px] font-medium tracking-wide text-muted-foreground">
               <span>Queue</span>
-              <span className="tabular-nums font-normal opacity-75">{queued.length}</span>
+              {queued.length > 0 ? (
+                <span className="tabular-nums font-normal opacity-75">{queued.length}</span>
+              ) : null}
             </div>
             {queued.length === 0 ? (
               <div className="px-1.5 py-2 text-[11.5px] text-muted-foreground/65">
@@ -533,6 +584,8 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
           </div>
         </div>
       )}
+      </div>
+      </div>
     </section>
   );
 }
