@@ -7,7 +7,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-status";
 import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
 import { ArchiveIcon, ImageIcon, MailIcon, MailOpenIcon, MessageSquareIcon, PencilIcon, PlusIcon, ShuffleIcon, SparklesIcon } from "lucide-react";
-import { useEffect, useMemo, useState, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 
 import { ProjectFavicon } from "../components/ProjectFavicon";
@@ -40,6 +40,7 @@ interface ProjectAppEntry {
   readonly unreadCount: number;
   readonly workingCount: number;
   readonly hasActiveRoute: boolean;
+  readonly lastUpdatedMs: number;
 }
 
 interface StandaloneSessionAppEntry {
@@ -51,6 +52,7 @@ interface StandaloneSessionAppEntry {
   readonly isWorking: boolean;
   readonly isCurrent: boolean;
   readonly sessionColor: string;
+  readonly lastUpdatedMs: number;
 }
 
 type GridAppEntry = ProjectAppEntry | StandaloneSessionAppEntry;
@@ -115,6 +117,60 @@ function buildSoftAuroraGlow(
       `radial-gradient(circle at ${pt(a3, 44)}, color-mix(in oklch, oklch(from ${color} l c calc(h + 32)) ${p3}, transparent) 0%, transparent 62%)`,
     ].join(", "),
   };
+}
+
+/** Smooth springy FLIP animation whenever items reorder in a list or 2D grid. */
+function useFlipReorder(orderKey: string) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const prevRectsRef = useRef<Map<string, DOMRect>>(new Map());
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+    const elements = container.querySelectorAll<HTMLElement>("[data-flip-id]");
+    const nextRects = new Map<string, DOMRect>();
+    elements.forEach((el) => {
+      const id = el.dataset.flipId;
+      if (id) nextRects.set(id, el.getBoundingClientRect());
+    });
+
+    if (!reduced && prevRectsRef.current.size > 0) {
+      elements.forEach((el) => {
+        const id = el.dataset.flipId;
+        if (!id) return;
+        const prev = prevRectsRef.current.get(id);
+        const next = nextRects.get(id);
+        if (!prev || !next) return;
+        const dx = prev.left - next.left;
+        const dy = prev.top - next.top;
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+
+        // Subtle lift when an app moves upward toward the top of the rail
+        const movedUp = dy > 4;
+        el.animate(
+          [
+            {
+              transform: `translate3d(${dx}px, ${dy}px, 0) scale(${movedUp ? 1.04 : 0.98})`,
+              zIndex: movedUp ? "10" : "1",
+            },
+            {
+              transform: "translate3d(0, 0, 0) scale(1)",
+              zIndex: movedUp ? "10" : "1",
+            },
+          ],
+          {
+            duration: 380,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          },
+        );
+      });
+    }
+
+    prevRectsRef.current = nextRects;
+  }, [orderKey]);
+
+  return containerRef;
 }
 
 function isNoProjectBucket(project: EnvironmentProject, displayName: string): boolean {
@@ -221,6 +277,11 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
         }
       }
 
+      const lastUpdatedMs = projectThreads.reduce((max, t) => {
+        const ts = Date.parse(resolveThreadActivityTimestamp(t) ?? "") || 0;
+        return ts > max ? ts : max;
+      }, 0);
+
       projectEntries.push({
         kind: "project",
         project,
@@ -233,6 +294,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
         unreadCount,
         workingCount,
         hasActiveRoute,
+        lastUpdatedMs,
       });
     }
 
@@ -254,6 +316,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
         const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
         const isWorking =
           status === "working" || status === "connecting" || status === "preparing";
+        const lastUpdatedMs = Date.parse(resolveThreadActivityTimestamp(thread) ?? "") || 0;
         return {
           kind: "standalone-session",
           key,
@@ -263,6 +326,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
           isWorking,
           isCurrent: key === props.routeThreadKey,
           sessionColor: emberThreadBlobColor(thread.id, blobStyle),
+          lastUpdatedMs,
         };
       });
 
@@ -276,21 +340,15 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
       }
     }
 
+    // Order promoted apps strictly by most recently updated
     multi.sort((a, b) => {
-      if (a.hasActiveRoute !== b.hasActiveRoute) return a.hasActiveRoute ? -1 : 1;
-      if ((a.unreadCount > 0) !== (b.unreadCount > 0)) return a.unreadCount > 0 ? -1 : 1;
-      const aTop = Date.parse(resolveThreadActivityTimestamp(a.activeThreads[0]!) ?? "") || 0;
-      const bTop = Date.parse(resolveThreadActivityTimestamp(b.activeThreads[0]!) ?? "") || 0;
-      return bTop - aTop;
+      if (b.lastUpdatedMs !== a.lastUpdatedMs) return b.lastUpdatedMs - a.lastUpdatedMs;
+      return a.displayName.localeCompare(b.displayName);
     });
 
+    // Order grid apps strictly by most recently updated (0-session projects fall back to A-Z)
     grid.sort((a, b) => {
-      const aUnread = a.kind === "project" ? a.unreadCount > 0 : a.isUnread;
-      const bUnread = b.kind === "project" ? b.unreadCount > 0 : b.isUnread;
-      if (aUnread !== bUnread) return aUnread ? -1 : 1;
-      const aActive = a.kind === "project" ? a.activeThreads.length : 1;
-      const bActive = b.kind === "project" ? b.activeThreads.length : 1;
-      if (aActive !== bActive) return bActive - aActive;
+      if (b.lastUpdatedMs !== a.lastUpdatedMs) return b.lastUpdatedMs - a.lastUpdatedMs;
       return a.displayName.localeCompare(b.displayName);
     });
 
@@ -373,6 +431,13 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
     );
   };
 
+  const multiOrderKey = multiActiveProjects.map((e) => e.projectKey).join("|");
+  const gridOrderKey = appGridEntries
+    .map((e) => (e.kind === "project" ? e.projectKey : e.key))
+    .join("|");
+  const multiListRef = useFlipReorder(multiOrderKey);
+  const appGridRef = useFlipReorder(gridOrderKey);
+
   return (
     <div
       data-ember-project-apps-rail="true"
@@ -380,7 +445,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
     >
       {/* Promoted projects with 2+ active sessions */}
       {multiActiveProjects.length > 0 ? (
-        <div className="flex flex-col gap-2.5">
+        <div ref={multiListRef} className="flex flex-col gap-2.5">
           {multiActiveProjects.map((entry) => {
             const isExpanded = expandedProjects.has(entry.projectKey);
             const visibleThreads = isExpanded
@@ -391,6 +456,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
             return (
               <div
                 key={entry.projectKey}
+                data-flip-id={entry.projectKey}
                 className="flex flex-col gap-1 rounded-2xl bg-card/55 p-2"
                 onContextMenu={(event) => handleProjectContextMenu(entry, event)}
               >
@@ -581,7 +647,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
 
       {/* App Launcher Grid for all other projects + standalone no-project sessions */}
       {appGridEntries.length > 0 ? (
-        <div className="grid grid-cols-2 gap-x-2.5 gap-y-3.5 pt-1">
+        <div ref={appGridRef} className="grid grid-cols-2 gap-x-2.5 gap-y-3.5 pt-1">
           {appGridEntries.map((entry) => {
             if (entry.kind === "standalone-session") {
               const ref = scopeThreadRef(entry.thread.environmentId, entry.thread.id);
@@ -589,6 +655,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
               return (
                 <div
                   key={entry.key}
+                  data-flip-id={entry.key}
                   onContextMenu={(event) =>
                     handleSessionContextMenu(ref, entry.key, entry.displayName, entry.isUnread, event)
                   }
@@ -668,6 +735,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
             return (
               <div
                 key={entry.projectKey}
+                data-flip-id={entry.projectKey}
                 onContextMenu={(event) => handleProjectContextMenu(entry, event)}
                 className="group/apptile relative flex flex-col items-center gap-1.5"
               >
