@@ -311,13 +311,12 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
   const renderAppIcon = (entry: ProjectAppEntry, size: "sm" | "md") => {
     const blobCfg = blobConfigs[entry.projectKey];
     if (blobCfg) {
-      const seed = `${entry.projectKey}:${blobCfg.seedIndex}`;
+      const baseSeed = entry.activeThreads[0]?.id ?? entry.projectKey;
+      const seed = blobCfg.seedIndex === 0 ? baseSeed : `${baseSeed}:${blobCfg.seedIndex}`;
       const base = seedIdentity(seed);
-      const fallbackChatColor = entry.activeThreads[0]
-        ? emberThreadBlobColor(entry.activeThreads[0].id, blobStyle)
-        : undefined;
-      const resolvedColor = blobCfg.color || fallbackChatColor;
-      const identity = resolvedColor ? { ...base, color: resolvedColor } : base;
+      const validHex =
+        blobCfg.color && /^#[0-9a-f]{6}$/i.test(blobCfg.color) ? blobCfg.color : undefined;
+      const identity = validHex ? { ...base, color: validHex } : base;
       return (
         <Blob
           style={blobCfg.style}
@@ -833,12 +832,9 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
               const { entry } = contextMenu;
               const existing = blobConfigs[entry.projectKey];
               if (!existing) {
-                const defaultColor = entry.activeThreads[0]
-                  ? emberThreadBlobColor(entry.activeThreads[0].id, blobStyle)
-                  : emberThreadBlobColor(entry.projectKey, blobStyle);
                 setProjectAppBlobConfig(entry.projectKey, {
                   style: blobStyle === "none" ? "mosaic" : blobStyle,
-                  color: defaultColor,
+                  color: "",
                   seedIndex: 0,
                 });
               }

@@ -80,9 +80,10 @@ export function EmberThreadBlob(props: {
   const projectCfg = props.projectKey ? blobConfigs[props.projectKey] : undefined;
   const resolvedStyle = props.styleOverride ?? globalStyle;
   if (resolvedStyle === "none") return null;
-  const customIdentity = projectCfg?.color
-    ? { ...seedIdentity(props.seed), color: projectCfg.color }
-    : undefined;
+  const customIdentity =
+    projectCfg?.color && /^#[0-9a-f]{6}$/i.test(projectCfg.color)
+      ? { ...seedIdentity(props.seed), color: projectCfg.color }
+      : undefined;
   return (
     <span className={props.className ?? "inline-flex shrink-0 items-center justify-center"}>
       <Blob

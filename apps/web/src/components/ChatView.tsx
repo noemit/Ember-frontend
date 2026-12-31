@@ -3895,6 +3895,14 @@ export default function ChatView(props: ChatViewProps) {
     steerShortcuts[0] ??
     null;
   const ultraDelegatorMode = useUltraDelegatorMode(activeThread?.id ?? routeThreadKey);
+  const emberActiveProjectKey =
+    activeThread && activeThread.projectId
+      ? `${activeThread.environmentId}:${activeThread.projectId}`
+      : null;
+  const emberBotAccentColor = useEmberThreadColor(
+    activeThread?.id ?? routeThreadKey,
+    emberActiveProjectKey,
+  );
   const queuedRunsControl =
     isServerThread && activeThread ? (
       <>
@@ -4208,15 +4216,6 @@ export default function ChatView(props: ChatViewProps) {
     worktreePath: detailsWorktreePath,
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
-
-  const emberActiveProjectKey =
-    activeThread && activeThread.projectId
-      ? `${activeThread.environmentId}:${activeThread.projectId}`
-      : null;
-  const emberBotAccentColor = useEmberThreadColor(
-    activeThread?.id ?? routeThreadKey,
-    emberActiveProjectKey,
-  );
 
   const content = (
     <div

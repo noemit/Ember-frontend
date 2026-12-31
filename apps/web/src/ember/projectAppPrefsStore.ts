@@ -15,6 +15,12 @@ const STORAGE_KEY = "ember:project-app-icon-mode:v1";
 const listeners = new Set<() => void>();
 let cache: Record<string, ProjectAppBlobConfig> | null = null;
 
+const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i;
+
+function sanitizeHexColor(raw: unknown): string {
+  return typeof raw === "string" && HEX_COLOR_RE.test(raw.trim()) ? raw.trim() : "";
+}
+
 function normalizeEntry(raw: unknown): ProjectAppBlobConfig | null {
   if (raw === "blob") {
     return { style: "mosaic", color: "", seedIndex: 0 };
@@ -30,7 +36,7 @@ function normalizeEntry(raw: unknown): ProjectAppBlobConfig | null {
         : "mosaic";
     return {
       style,
-      color: typeof obj.color === "string" ? obj.color : "",
+      color: sanitizeHexColor(obj.color),
       seedIndex: typeof obj.seedIndex === "number" ? obj.seedIndex : 0,
     };
   }
