@@ -327,36 +327,47 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
       >
       <div className="overflow-hidden">
       {activeTab === "helpers" ? (
-        <div className="flex flex-col divide-y divide-foreground/6 pt-1 pb-0.5">
+        <div className="flex flex-wrap items-center gap-1.5 px-1 pt-1.5 pb-1">
           {subagents.length === 0 ? (
-            <div className="px-2 py-2 text-[11.5px] text-muted-foreground">
+            <div className="px-1 py-1 text-[11.5px] text-muted-foreground">
               No active helpers yet.
             </div>
           ) : (
             subagents.map((sub) => {
               const running = sub.status === "running";
               const childId = sub.threadId;
+              const rawTitle = (sub.title || "Helper").trim();
+              const shortTitle =
+                rawTitle.length > 26 ? `${rawTitle.slice(0, 25).trimEnd()}…` : rawTitle;
+              const helperColor = emberThreadBlobColor(childId ?? sub.id);
               return (
                 <button
                   key={sub.id}
                   type="button"
+                  title={`${rawTitle} (${running ? "running" : sub.status})`}
                   onClick={() => {
                     if (childId) props.onOpenThread(childId, props.environmentId);
                   }}
                   disabled={!childId}
-                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-foreground/5 disabled:cursor-default"
+                  style={{
+                    backgroundColor: `color-mix(in srgb, ${helperColor} 12%, var(--background))`,
+                  }}
+                  className="inline-flex max-w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-left transition-all hover:scale-[1.02] hover:brightness-110 disabled:cursor-default"
                 >
                   <EmberThreadBlob
                     seed={childId ?? sub.id}
-                    size={22}
+                    size={20}
                     mood={running ? "thinking" : "idle"}
                   />
-                  <span className="min-w-0 flex-1 truncate text-[12.5px] text-foreground">
-                    {sub.title || "Helper"}
+                  <span className="truncate text-[12px] font-medium text-foreground">
+                    {shortTitle}
                   </span>
-                  <span className="text-[10.5px] text-muted-foreground">
-                    {running ? "running" : sub.status}
-                  </span>
+                  <span
+                    className={cn(
+                      "size-1.5 shrink-0 rounded-full",
+                      running ? "animate-pulse bg-emerald-400" : "bg-muted-foreground/45",
+                    )}
+                  />
                 </button>
               );
             })
