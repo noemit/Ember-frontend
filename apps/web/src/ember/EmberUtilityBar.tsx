@@ -1,6 +1,7 @@
-import { CopyIcon, DownloadIcon, GemIcon, PaletteIcon, XIcon } from "lucide-react";
+import { CopyIcon, DownloadIcon, GemIcon, PaletteIcon, SparklesIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { cn } from "~/lib/utils";
+import { EmberDockIconPicker } from "./EmberDockIconPicker";
 import {
   EMBER_BLOB_STYLES,
   setEmberBlobStyle,
@@ -23,6 +24,7 @@ export function EmberUtilityBar() {
   const blobStyle = useEmberBlobStyle();
   const [paletteId, setPaletteId] = useState<EmberPaletteId>(() => readEmberPaletteId());
   const [panel, setPanel] = useState<"none" | "ratings" | "look">("none");
+  const [showDockPicker, setShowDockPicker] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const diamondCount = ratings.filter((r) => r.rating === 5).length;
@@ -184,6 +186,23 @@ export function EmberUtilityBar() {
                 </button>
               ))}
             </div>
+          </div>
+          <div>
+            <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              App Icon (macOS Dock)
+            </div>
+            {showDockPicker ? (
+              <EmberDockIconPicker />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowDockPicker(true)}
+                className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-secondary/70 px-2.5 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-secondary"
+              >
+                <SparklesIcon className="size-3.5 text-primary" />
+                <span>Change T3 Code icon…</span>
+              </button>
+            )}
           </div>
         </div>
       ) : null}
