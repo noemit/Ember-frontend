@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
 import Blob from "./blob/Blob";
 import { blobColor } from "./blob/color";
+import { seedIdentity } from "./blob/seed";
+import { useProjectAppBlobConfigs } from "./projectAppPrefsStore";
 import type { BallMood, BallState, BlobStyle } from "./types";
 
 const BLOB_STYLE_KEY = "ember:blob-style:v1";
@@ -52,8 +54,20 @@ export function emberThreadBlobColor(
   return blobColor(effectiveStyle, seed);
 }
 
+/** Reactive thread accent color: honors a project's custom blob color when set. */
+export function useEmberThreadColor(seed: string, projectKey?: string | null): string {
+  const style = useEmberBlobStyle();
+  const blobConfigs = useProjectAppBlobConfigs();
+  const customColor = projectKey ? blobConfigs[projectKey]?.color : undefined;
+  if (customColor && customColor.trim().length > 0) {
+    return customColor;
+  }
+  return emberThreadBlobColor(seed, style);
+}
+
 export function EmberThreadBlob(props: {
   readonly seed: string;
+  readonly projectKey?: string | null;
   readonly size?: number;
   readonly state?: BallState;
   readonly mood?: BallMood;
@@ -62,13 +76,19 @@ export function EmberThreadBlob(props: {
   readonly className?: string;
 }) {
   const globalStyle = useEmberBlobStyle();
+  const blobConfigs = useProjectAppBlobConfigs();
+  const projectCfg = props.projectKey ? blobConfigs[props.projectKey] : undefined;
   const resolvedStyle = props.styleOverride ?? globalStyle;
   if (resolvedStyle === "none") return null;
+  const customIdentity = projectCfg?.color
+    ? { ...seedIdentity(props.seed), color: projectCfg.color }
+    : undefined;
   return (
     <span className={props.className ?? "inline-flex shrink-0 items-center justify-center"}>
       <Blob
         style={resolvedStyle}
         seed={props.seed}
+        {...(customIdentity ? { identity: customIdentity } : {})}
         size={props.size ?? 18}
         {...(props.state ? { state: props.state } : {})}
         {...(props.mood ? { mood: props.mood } : {})}

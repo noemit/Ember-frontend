@@ -1,6 +1,6 @@
 import { createStore } from "zustand";
 import { NotebookPenIcon as EmberNotebookPenIcon } from "lucide-react";
-import { EmberThreadBlob, emberThreadBlobColor } from "../../ember/EmberThreadBlob";
+import { EmberThreadBlob, useEmberThreadColor } from "../../ember/EmberThreadBlob";
 import { addSavedPrompt } from "../../ember/savedPromptsStore";
 import { UltraDelegatorControl } from "../../ember/UltraDelegatorControl";
 import { useUltraDelegatorMode } from "../../ember/ultraDelegatorStore";
@@ -5143,6 +5143,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : shortcutLabelForCommand(keybindings, "thread.stop", {
         context: { composerEmpty: true, turnRunning: true },
       });
+  const emberComposerProjectKey = activeThread?.projectId
+    ? `${activeThread.environmentId}:${activeThread.projectId}`
+    : null;
+  const emberComposerGlowColor = useEmberThreadColor(
+    activeThreadId ?? draftId ?? "ember",
+    emberComposerProjectKey,
+  );
   const composerForm = (
     <form
       ref={composerFormRef}
@@ -5208,7 +5215,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       data-chat-composer-form="true"
       style={
         {
-          "--composer-glow-color": emberThreadBlobColor(activeThreadId ?? draftId ?? "ember"),
+          "--composer-glow-color": emberComposerGlowColor,
         } as React.CSSProperties
       }
       {...threadContextDropTargetProps()}
@@ -5374,6 +5381,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               >
                 <EmberThreadBlob
                   seed={activeThreadId ?? draftId ?? "ember"}
+                  projectKey={emberComposerProjectKey}
                   size={34}
                   mood={phase === "running" || phase === "connecting" ? "thinking" : "idle"}
                   interactive

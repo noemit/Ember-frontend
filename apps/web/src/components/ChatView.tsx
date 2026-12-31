@@ -433,7 +433,7 @@ import {
 } from "./chat/ThreadErrorBanner";
 import { QueuedRunsControl, type QueuedRunsControlHandle } from "./chat/QueuedRunsControl";
 import { SplitPromptDock } from "../ember/SplitPromptDock";
-import { emberThreadBlobColor } from "../ember/EmberThreadBlob";
+import { useEmberThreadColor } from "../ember/EmberThreadBlob";
 import { useUltraDelegatorMode } from "../ember/ultraDelegatorStore";
 import { useThreadLinkedPullRequest } from "./pullRequest/useThreadLinkedPullRequest";
 import { useProactivePanels } from "../hooks/useProactivePanels";
@@ -4209,13 +4209,22 @@ export default function ChatView(props: ChatViewProps) {
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
 
+  const emberActiveProjectKey =
+    activeThread && activeThread.projectId
+      ? `${activeThread.environmentId}:${activeThread.projectId}`
+      : null;
+  const emberBotAccentColor = useEmberThreadColor(
+    activeThread?.id ?? routeThreadKey,
+    emberActiveProjectKey,
+  );
+
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
       data-ember-chat-root="true"
       style={
         {
-          "--bot-accent": emberThreadBlobColor(activeThread?.id ?? routeThreadKey),
+          "--bot-accent": emberBotAccentColor,
         } as React.CSSProperties
       }
       className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"

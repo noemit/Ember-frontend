@@ -313,7 +313,11 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
     if (blobCfg) {
       const seed = `${entry.projectKey}:${blobCfg.seedIndex}`;
       const base = seedIdentity(seed);
-      const identity = blobCfg.color ? { ...base, color: blobCfg.color } : base;
+      const fallbackChatColor = entry.activeThreads[0]
+        ? emberThreadBlobColor(entry.activeThreads[0].id, blobStyle)
+        : undefined;
+      const resolvedColor = blobCfg.color || fallbackChatColor;
+      const identity = resolvedColor ? { ...base, color: resolvedColor } : base;
       return (
         <Blob
           style={blobCfg.style}
@@ -449,7 +453,9 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                       status === "input" ||
                       status === "action" ||
                       status === "request";
-                    const sessionColor = emberThreadBlobColor(thread.id, blobStyle);
+                    const sessionColor =
+                      blobConfigs[entry.projectKey]?.color ||
+                      emberThreadBlobColor(thread.id, blobStyle);
 
                     return (
                       <div
@@ -611,7 +617,8 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
 
             const singleSessionColor =
               entry.activeThreads.length === 1
-                ? emberThreadBlobColor(entry.activeThreads[0]!.id, blobStyle)
+                ? blobConfigs[entry.projectKey]?.color ||
+                  emberThreadBlobColor(entry.activeThreads[0]!.id, blobStyle)
                 : null;
 
             return (
@@ -826,9 +833,12 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
               const { entry } = contextMenu;
               const existing = blobConfigs[entry.projectKey];
               if (!existing) {
+                const defaultColor = entry.activeThreads[0]
+                  ? emberThreadBlobColor(entry.activeThreads[0].id, blobStyle)
+                  : emberThreadBlobColor(entry.projectKey, blobStyle);
                 setProjectAppBlobConfig(entry.projectKey, {
                   style: blobStyle === "none" ? "mosaic" : blobStyle,
-                  color: IDENTITY_COLORS[2] ?? "#fc6b33",
+                  color: defaultColor,
                   seedIndex: 0,
                 });
               }
