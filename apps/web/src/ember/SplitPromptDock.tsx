@@ -227,8 +227,15 @@ export function SplitPromptDock(props: SplitPromptDockProps) {
       style={{ "--composer-glow-color": glowColor } as CSSProperties}
       className="mx-auto mb-1.5 w-full min-w-0 max-w-(--chat-content-max-width) rounded-xl px-2.5 py-1"
     >
-      {/* Ember ComposerShelf single-line tab bar */}
-      <div className="flex min-w-0 items-stretch">
+      {/* Ember ComposerShelf single-line tab bar — clicking anywhere on the bar folds/unfolds */}
+      <div
+        className="flex min-w-0 cursor-pointer items-stretch"
+        onClick={(event) => {
+          if (!(event.target as HTMLElement).closest("button")) {
+            setFolded((f) => !f);
+          }
+        }}
+      >
         <div role="tablist" aria-label="Composer trays" className="flex min-w-0 items-center gap-1">
           <button
             type="button"
