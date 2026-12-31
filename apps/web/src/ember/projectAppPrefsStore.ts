@@ -71,3 +71,70 @@ export function setProjectAppIconMode(projectKey: string, mode: ProjectAppIconMo
 export function useProjectAppIconModes(): Readonly<Record<string, ProjectAppIconMode>> {
   return useSyncExternalStore(subscribe, readMap, () => ({}));
 }
+
+const NAMES_STORAGE_KEY = "ember:project-app-custom-names:v1";
+const nameListeners = new Set<() => void>();
+let namesCache: Record<string, string> | null = null;
+
+function readNamesMap(): Record<string, string> {
+  if (namesCache) return namesCache;
+  if (typeof window === "undefined") {
+    namesCache = {};
+    return namesCache;
+  }
+  try {
+    const raw = window.localStorage.getItem(NAMES_STORAGE_KEY);
+    if (!raw) {
+      namesCache = {};
+      return namesCache;
+    }
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      namesCache = parsed as Record<string, string>;
+      return namesCache;
+    }
+  } catch {
+    // Ignore malformed storage
+  }
+  namesCache = {};
+  return namesCache;
+}
+
+function writeNamesMap(next: Record<string, string>): void {
+  namesCache = next;
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(NAMES_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore quota errors
+    }
+  }
+  for (const listener of nameListeners) {
+    listener();
+  }
+}
+
+function subscribeNames(listener: () => void): () => void {
+  nameListeners.add(listener);
+  return () => {
+    nameListeners.delete(listener);
+  };
+}
+
+export function setProjectAppCustomName(projectKey: string, name: string | null): void {
+  const current = readNamesMap();
+  const trimmed = name?.trim() ?? "";
+  if (!trimmed) {
+    if (!(projectKey in current)) return;
+    const next = { ...current };
+    delete next[projectKey];
+    writeNamesMap(next);
+    return;
+  }
+  if (current[projectKey] === trimmed) return;
+  writeNamesMap({ ...current, [projectKey]: trimmed });
+}
+
+export function useProjectAppCustomNames(): Readonly<Record<string, string>> {
+  return useSyncExternalStore(subscribeNames, readNamesMap, () => ({}));
+}

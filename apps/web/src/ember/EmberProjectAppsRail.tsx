@@ -6,7 +6,7 @@ import {
   resolveThreadListRowStatus,
 } from "@t3tools/client-runtime/state/thread-status";
 import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
-import { ArchiveIcon, ImageIcon, MessageSquareIcon, PlusIcon, SparklesIcon } from "lucide-react";
+import { ArchiveIcon, ImageIcon, MessageSquareIcon, PencilIcon, PlusIcon, SparklesIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 
 import { ProjectFavicon } from "../components/ProjectFavicon";
@@ -16,7 +16,9 @@ import { useUiStateStore } from "../uiStateStore";
 import { cn } from "~/lib/utils";
 import { EmberThreadBlob, emberThreadBlobColor, useEmberBlobStyle } from "./EmberThreadBlob";
 import {
+  setProjectAppCustomName,
   setProjectAppIconMode,
+  useProjectAppCustomNames,
   useProjectAppIconModes,
 } from "./projectAppPrefsStore";
 
@@ -81,9 +83,12 @@ function buildUpdateIconPrompt(entry: ProjectAppEntry): string {
 export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
   const threadLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
   const iconModes = useProjectAppIconModes();
+  const customNames = useProjectAppCustomNames();
   const blobStyle = useEmberBlobStyle();
   const [expandedProjects, setExpandedProjects] = useState<ReadonlySet<string>>(() => new Set());
   const [contextMenu, setContextMenu] = useState<AppContextMenuState | null>(null);
+  const [renamingKey, setRenamingKey] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
 
   useEffect(() => {
     if (!contextMenu) return;
@@ -164,7 +169,10 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
         kind: "project",
         project,
         projectKey,
-        displayName: props.projectDisplayNameByKey.get(projectKey) ?? project.title,
+        displayName:
+          customNames[projectKey] ||
+          props.projectDisplayNameByKey.get(projectKey) ||
+          project.title,
         activeThreads: projectThreads,
         unreadCount,
         workingCount,
@@ -237,6 +245,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
     props.routeThreadKey,
     threadLastVisitedAtById,
     blobStyle,
+    customNames,
   ]);
 
   const handleOpenProjectApp = (entry: ProjectAppEntry) => {
@@ -322,19 +331,40 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                     ) : null}
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleOpenProjectApp(entry)}
-                    className="min-w-0 flex-1 cursor-pointer text-left"
-                  >
-                    <div className="truncate text-[12.5px] font-semibold text-sidebar-foreground">
-                      {entry.displayName}
-                    </div>
-                    <div className="text-[10.5px] text-sidebar-muted-foreground">
-                      {entry.activeThreads.length} active
-                      {entry.workingCount > 0 ? ` · ${entry.workingCount} running` : ""}
-                    </div>
-                  </button>
+                  {renamingKey === entry.projectKey ? (
+                    <input
+                      autoFocus
+                      value={renameDraft}
+                      onChange={(e) => setRenameDraft(e.target.value)}
+                      onBlur={() => {
+                        setProjectAppCustomName(entry.projectKey, renameDraft);
+                        setRenamingKey(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          setProjectAppCustomName(entry.projectKey, renameDraft);
+                          setRenamingKey(null);
+                        } else if (e.key === "Escape") {
+                          setRenamingKey(null);
+                        }
+                      }}
+                      className="min-w-0 flex-1 rounded-md bg-background px-1.5 py-0.5 text-[12px] font-medium text-foreground outline-none ring-1 ring-primary/60"
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenProjectApp(entry)}
+                      className="min-w-0 flex-1 cursor-pointer text-left"
+                    >
+                      <div className="truncate text-[12.5px] font-semibold text-sidebar-foreground">
+                        {entry.displayName}
+                      </div>
+                      <div className="text-[10.5px] text-sidebar-muted-foreground">
+                        {entry.activeThreads.length} active
+                        {entry.workingCount > 0 ? ` · ${entry.workingCount} running` : ""}
+                      </div>
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -599,9 +629,30 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                   <PlusIcon className="size-2.5" />
                 </button>
 
-                <span className="w-full truncate px-0.5 text-center text-[10.5px] leading-tight text-sidebar-foreground/85">
-                  {entry.displayName}
-                </span>
+                {renamingKey === entry.projectKey ? (
+                  <input
+                    autoFocus
+                    value={renameDraft}
+                    onChange={(e) => setRenameDraft(e.target.value)}
+                    onBlur={() => {
+                      setProjectAppCustomName(entry.projectKey, renameDraft);
+                      setRenamingKey(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        setProjectAppCustomName(entry.projectKey, renameDraft);
+                        setRenamingKey(null);
+                      } else if (e.key === "Escape") {
+                        setRenamingKey(null);
+                      }
+                    }}
+                    className="w-full rounded bg-background px-1 py-0.5 text-center text-[10.5px] text-foreground outline-none ring-1 ring-primary/60"
+                  />
+                ) : (
+                  <span className="w-full truncate px-0.5 text-center text-[10.5px] leading-tight text-sidebar-foreground/85">
+                    {entry.displayName}
+                  </span>
+                )}
               </div>
             );
           })}
@@ -619,6 +670,20 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
           <div className="truncate px-2 py-1 text-[10.5px] font-semibold text-muted-foreground">
             {contextMenu.entry.displayName}
           </div>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              const { entry } = contextMenu;
+              setContextMenu(null);
+              setRenamingKey(entry.projectKey);
+              setRenameDraft(entry.displayName);
+            }}
+            className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-secondary"
+          >
+            <PencilIcon className="size-3.5 text-muted-foreground" />
+            <span>Rename app</span>
+          </button>
           <button
             type="button"
             role="menuitem"
