@@ -6,7 +6,7 @@ import {
   resolveThreadListRowStatus,
 } from "@t3tools/client-runtime/state/thread-status";
 import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
-import { ArchiveIcon, ImageIcon, MessageSquareIcon, PencilIcon, PlusIcon, ShuffleIcon, SparklesIcon } from "lucide-react";
+import { ArchiveIcon, ImageIcon, MailIcon, MailOpenIcon, MessageSquareIcon, PencilIcon, PlusIcon, ShuffleIcon, SparklesIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 
 import { ProjectFavicon } from "../components/ProjectFavicon";
@@ -19,6 +19,7 @@ import { IDENTITY_COLORS } from "./blob/contrast";
 import { seedIdentity } from "./blob/seed";
 import type { BlobStyle } from "./types";
 import { EmberThreadBlob, emberThreadBlobColor, useEmberBlobStyle } from "./EmberThreadBlob";
+import { setManualThreadUnread, useManualUnreadThreads } from "./manualUnreadStore";
 import {
   setProjectAppBlobConfig,
   setProjectAppCustomName,
@@ -53,12 +54,23 @@ interface StandaloneSessionAppEntry {
 
 type GridAppEntry = ProjectAppEntry | StandaloneSessionAppEntry;
 
-interface AppContextMenuState {
-  readonly entry: ProjectAppEntry;
-  readonly x: number;
-  readonly y: number;
-  readonly showBlobPicker?: boolean;
-}
+type ContextMenuState =
+  | {
+      readonly kind: "project";
+      readonly entry: ProjectAppEntry;
+      readonly x: number;
+      readonly y: number;
+      readonly showBlobPicker?: boolean;
+    }
+  | {
+      readonly kind: "session";
+      readonly threadRef: ScopedThreadRef;
+      readonly threadKey: string;
+      readonly title: string;
+      readonly isUnread: boolean;
+      readonly x: number;
+      readonly y: number;
+    };
 
 export interface EmberProjectAppsRailProps {
   readonly projects: readonly EnvironmentProject[];
@@ -90,11 +102,12 @@ function buildUpdateIconPrompt(entry: ProjectAppEntry): string {
 
 export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
   const threadLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
+  const manualUnreadThreads = useManualUnreadThreads();
   const blobConfigs = useProjectAppBlobConfigs();
   const customNames = useProjectAppCustomNames();
   const blobStyle = useEmberBlobStyle();
   const [expandedProjects, setExpandedProjects] = useState<ReadonlySet<string>>(() => new Set());
-  const [contextMenu, setContextMenu] = useState<AppContextMenuState | null>(null);
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [renamingKey, setRenamingKey] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
 
@@ -164,7 +177,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
           thread.lastVisitedAt,
           threadLastVisitedAtById[key],
         );
-        if (hasUnseenCompletion({ ...thread, lastVisitedAt })) {
+        if (hasUnseenCompletion({ ...thread, lastVisitedAt }) || manualUnreadThreads.has(key)) {
           unreadCount += 1;
         }
         const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
@@ -201,7 +214,8 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
           thread.lastVisitedAt,
           threadLastVisitedAtById[key],
         );
-        const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
+        const isUnread =
+          hasUnseenCompletion({ ...thread, lastVisitedAt }) || manualUnreadThreads.has(key);
         const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
         const isWorking =
           status === "working" || status === "connecting" || status === "preparing";
@@ -252,14 +266,20 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
     props.projectDisplayNameByKey,
     props.routeThreadKey,
     threadLastVisitedAtById,
+    manualUnreadThreads,
     blobStyle,
     customNames,
   ]);
 
+  const handleSelectThreadAndClearUnread = (ref: ScopedThreadRef) => {
+    setManualThreadUnread(scopedThreadKey(ref), false);
+    props.onSelectThread(ref);
+  };
+
   const handleOpenProjectApp = (entry: ProjectAppEntry) => {
     const first = entry.activeThreads[0];
     if (first) {
-      props.onSelectThread(scopeThreadRef(first.environmentId, first.id));
+      handleSelectThreadAndClearUnread(scopeThreadRef(first.environmentId, first.id));
     } else {
       props.onNewThread(scopeProjectRef(entry.project.environmentId, entry.project.id));
     }
@@ -269,8 +289,22 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
     event.preventDefault();
     event.stopPropagation();
     const x = Math.min(event.clientX, window.innerWidth - 250);
-    const y = Math.min(event.clientY, window.innerHeight - 260);
-    setContextMenu({ entry, x, y, showBlobPicker: false });
+    const y = Math.min(event.clientY, window.innerHeight - 280);
+    setContextMenu({ kind: "project", entry, x, y, showBlobPicker: false });
+  };
+
+  const handleSessionContextMenu = (
+    threadRef: ScopedThreadRef,
+    threadKey: string,
+    title: string,
+    isUnread: boolean,
+    event: MouseEvent,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const x = Math.min(event.clientX, window.innerWidth - 210);
+    const y = Math.min(event.clientY, window.innerHeight - 130);
+    setContextMenu({ kind: "session", threadRef, threadKey, title, isUnread, x, y });
   };
 
   const renderAppIcon = (entry: ProjectAppEntry, size: "sm" | "md") => {
@@ -403,7 +437,9 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                       thread.lastVisitedAt,
                       threadLastVisitedAtById[key],
                     );
-                    const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
+                    const isUnread =
+                      hasUnseenCompletion({ ...thread, lastVisitedAt }) ||
+                      manualUnreadThreads.has(key);
                     const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
                     const isWorking =
                       status === "working" || status === "connecting" || status === "preparing";
@@ -417,6 +453,9 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                     return (
                       <div
                         key={key}
+                        onContextMenu={(event) =>
+                          handleSessionContextMenu(ref, key, thread.title, isUnread, event)
+                        }
                         className={cn(
                           "group/sessionrow flex h-7 w-full items-center gap-1 rounded-lg pr-1 transition-colors",
                           isCurrent
@@ -426,7 +465,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                       >
                         <button
                           type="button"
-                          onClick={() => props.onSelectThread(ref)}
+                          onClick={() => handleSelectThreadAndClearUnread(ref)}
                           className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-2 text-left text-[12px]"
                         >
                           <span
@@ -509,17 +548,18 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
               return (
                 <div
                   key={entry.key}
+                  onContextMenu={(event) =>
+                    handleSessionContextMenu(ref, entry.key, entry.displayName, entry.isUnread, event)
+                  }
                   className="group/apptile relative flex flex-col items-center gap-1"
                 >
                   <button
                     type="button"
-                    onClick={() => props.onSelectThread(ref)}
+                    onClick={() => handleSelectThreadAndClearUnread(ref)}
                     title={entry.displayName}
                     style={{
-                      backgroundColor: `color-mix(in srgb, ${entry.sessionColor} 20%, var(--card))`,
-                      boxShadow: entry.isCurrent
-                        ? `0 0 0 2px ${entry.sessionColor}`
-                        : `0 0 0 1.5px color-mix(in srgb, ${entry.sessionColor} 65%, transparent)`,
+                      backgroundColor: "var(--card)",
+                      boxShadow: `inset color-mix(in srgb, ${entry.sessionColor} ${entry.isCurrent ? "34%" : "22%"}, transparent) 0px 0px 9px 12.5px`,
                     }}
                     className="relative flex size-12 cursor-pointer items-center justify-center rounded-[14px] shadow-xs transition-all hover:scale-[1.04]"
                   >
@@ -590,9 +630,7 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                   style={
                     singleSessionColor
                       ? {
-                          boxShadow: entry.hasActiveRoute
-                            ? `0 0 0 2.5px ${singleSessionColor}`
-                            : `0 0 0 1.5px color-mix(in srgb, ${singleSessionColor} 75%, transparent)`,
+                          boxShadow: `inset color-mix(in srgb, ${singleSessionColor} ${entry.hasActiveRoute ? "34%" : "22%"}, transparent) 0px 0px 9px 12.5px`,
                         }
                       : undefined
                   }
@@ -660,8 +698,50 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
         </div>
       ) : null}
 
-      {/* Right-click context menu for any project app */}
-      {contextMenu ? (
+      {/* Right-click context menu for any session or project app */}
+      {contextMenu && contextMenu.kind === "session" ? (
+        <div
+          role="menu"
+          onPointerDown={(event) => event.stopPropagation()}
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+          className="fixed z-50 flex w-48 flex-col gap-0.5 rounded-xl bg-popover p-1.5 text-xs text-popover-foreground shadow-xl ring-1 ring-foreground/10"
+        >
+          <div className="truncate px-2 py-1 text-[10.5px] font-semibold text-muted-foreground">
+            {contextMenu.title}
+          </div>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setManualThreadUnread(contextMenu.threadKey, !contextMenu.isUnread);
+              setContextMenu(null);
+            }}
+            className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-secondary"
+          >
+            {contextMenu.isUnread ? (
+              <MailOpenIcon className="size-3.5 text-muted-foreground" />
+            ) : (
+              <MailIcon className="size-3.5 text-muted-foreground" />
+            )}
+            <span>{contextMenu.isUnread ? "Mark as read" : "Mark as unread"}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              const { threadRef } = contextMenu;
+              setContextMenu(null);
+              props.onArchiveThread(threadRef);
+            }}
+            className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-secondary"
+          >
+            <ArchiveIcon className="size-3.5 text-muted-foreground" />
+            <span>Archive session</span>
+          </button>
+        </div>
+      ) : null}
+
+      {contextMenu && contextMenu.kind === "project" ? (
         <div
           role="menu"
           onPointerDown={(event) => event.stopPropagation()}
@@ -671,6 +751,40 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
           <div className="truncate px-2 py-1 text-[10.5px] font-semibold text-muted-foreground">
             {contextMenu.entry.displayName}
           </div>
+          {contextMenu.entry.activeThreads.length > 0 ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                const { entry } = contextMenu;
+                if (entry.unreadCount > 0) {
+                  for (const t of entry.activeThreads) {
+                    setManualThreadUnread(
+                      scopedThreadKey(scopeThreadRef(t.environmentId, t.id)),
+                      false,
+                    );
+                  }
+                } else {
+                  const first = entry.activeThreads[0]!;
+                  setManualThreadUnread(
+                    scopedThreadKey(scopeThreadRef(first.environmentId, first.id)),
+                    true,
+                  );
+                }
+                setContextMenu(null);
+              }}
+              className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-secondary"
+            >
+              {contextMenu.entry.unreadCount > 0 ? (
+                <MailOpenIcon className="size-3.5 text-muted-foreground" />
+              ) : (
+                <MailIcon className="size-3.5 text-muted-foreground" />
+              )}
+              <span>
+                {contextMenu.entry.unreadCount > 0 ? "Mark as read" : "Mark as unread"}
+              </span>
+            </button>
+          ) : null}
           <button
             type="button"
             role="menuitem"
