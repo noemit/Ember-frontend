@@ -22,7 +22,12 @@ import Blob from "./blob/Blob";
 import { IDENTITY_COLORS } from "./blob/contrast";
 import { seedIdentity } from "./blob/seed";
 import type { BlobStyle } from "./types";
-import { EmberThreadBlob, emberThreadBlobColor, useEmberBlobStyle } from "./EmberThreadBlob";
+import {
+  EmberThreadBlob,
+  emberThreadBlobColor,
+  useEmberBlobStyle,
+  type EmberBlobStyle,
+} from "./EmberThreadBlob";
 import { setManualThreadUnread, useManualUnreadThreads } from "./manualUnreadStore";
 import {
   setProjectAppBlobConfig,
@@ -104,6 +109,230 @@ function ProjectDefaultIconMenuItem({
     >
       <ImageIcon className="size-3.5 text-muted-foreground" />
       <span>Change to default project icon</span>
+    </button>
+  );
+}
+
+function useProjectHasImageIcon(project: EnvironmentProject): boolean {
+  const src = useAtomValue(
+    projectFaviconUrlAtom({
+      environmentId: project.environmentId,
+      cwd: project.workspaceRoot,
+      faviconPath: project.faviconPath ?? null,
+    }),
+  );
+  return project.projectIcon != null || Boolean(src && !isProjectFaviconFallbackUrl(src));
+}
+
+function ProjectAppIconGlyph({
+  entry,
+  blobConfig,
+  blobStyle,
+  variant,
+  fullBleed,
+}: {
+  readonly entry: ProjectAppEntry;
+  readonly blobConfig: ProjectAppBlobConfig | undefined;
+  readonly blobStyle: EmberBlobStyle;
+  readonly variant: "header" | "grid";
+  readonly fullBleed: boolean;
+}) {
+  if (fullBleed) {
+    return (
+      <ProjectFavicon
+        project={entry.project}
+        className={
+          variant === "header"
+            ? "size-12 rounded-[14px] object-cover"
+            : "size-20 rounded-[22px] object-cover"
+        }
+      />
+    );
+  }
+  if (blobConfig) {
+    const baseSeed = entry.activeThreads[0]?.id ?? entry.projectKey;
+    const seed = blobConfig.seedIndex === 0 ? baseSeed : `${baseSeed}:${blobConfig.seedIndex}`;
+    const base = seedIdentity(seed);
+    const validHex =
+      blobConfig.color && /^#[0-9a-f]{6}$/i.test(blobConfig.color) ? blobConfig.color : undefined;
+    const identity = validHex ? { ...base, color: validHex } : base;
+    return (
+      <Blob
+        style={blobConfig.style}
+        seed={seed}
+        identity={identity}
+        size={variant === "header" ? 34 : 56}
+        mood={entry.workingCount > 0 ? "thinking" : "idle"}
+      />
+    );
+  }
+  return (
+    <ProjectFavicon
+      project={entry.project}
+      className={
+        variant === "header"
+          ? "size-8 rounded-[8px] object-cover"
+          : "size-13 rounded-[14px] object-cover"
+      }
+    />
+  );
+}
+
+function ProjectHeaderAppIconButton({
+  entry,
+  blobConfig,
+  blobStyle,
+  onOpen,
+}: {
+  readonly entry: ProjectAppEntry;
+  readonly blobConfig: ProjectAppBlobConfig | undefined;
+  readonly blobStyle: EmberBlobStyle;
+  readonly onOpen: () => void;
+}) {
+  const hasImageIcon = useProjectHasImageIcon(entry.project) && !blobConfig;
+  const color =
+    blobConfig?.color ||
+    emberThreadBlobColor(entry.activeThreads[0]?.id ?? entry.projectKey, blobStyle);
+  const workingGlow =
+    !hasImageIcon && entry.workingCount > 0
+      ? buildSoftAuroraGlow(entry.projectKey, color, true)
+      : null;
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      style={
+        workingGlow
+          ? {
+              backgroundColor: "var(--card)",
+              boxShadow: workingGlow.boxShadow,
+            }
+          : undefined
+      }
+      className={cn(
+        "relative flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-[14px] transition-transform hover:scale-[1.03]",
+        !hasImageIcon && "bg-secondary/80 shadow-xs",
+      )}
+      title={`${entry.displayName} (right-click for icon options)`}
+    >
+      {workingGlow ? (
+        <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+          <span
+            aria-hidden="true"
+            style={{ background: workingGlow.background }}
+            className="ember-aurora-working absolute inset-0 rounded-[inherit]"
+          />
+        </span>
+      ) : null}
+      <span
+        className={cn(
+          "relative z-10",
+          hasImageIcon ? "block size-full" : "flex items-center justify-center",
+        )}
+      >
+        <ProjectAppIconGlyph
+          entry={entry}
+          blobConfig={blobConfig}
+          blobStyle={blobStyle}
+          variant="header"
+          fullBleed={hasImageIcon}
+        />
+      </span>
+      {entry.unreadCount > 0 ? (
+        <span
+          aria-label={`${entry.unreadCount} unread`}
+          className="absolute -top-1 -right-1 z-20 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white shadow-xs"
+        >
+          {entry.unreadCount}
+        </span>
+      ) : entry.workingCount > 0 ? (
+        <span className="absolute -right-0.5 -bottom-0.5 z-20 size-2.5 rounded-full bg-emerald-400 ring-2 ring-sidebar" />
+      ) : null}
+    </button>
+  );
+}
+
+function ProjectGridAppIconButton({
+  entry,
+  blobConfig,
+  blobStyle,
+  onOpen,
+}: {
+  readonly entry: ProjectAppEntry;
+  readonly blobConfig: ProjectAppBlobConfig | undefined;
+  readonly blobStyle: EmberBlobStyle;
+  readonly onOpen: () => void;
+}) {
+  const hasImageIcon = useProjectHasImageIcon(entry.project) && !blobConfig;
+  const singleSessionColor =
+    entry.activeThreads.length === 1
+      ? blobConfig?.color || emberThreadBlobColor(entry.activeThreads[0]!.id, blobStyle)
+      : null;
+  const projectAurora =
+    !hasImageIcon && singleSessionColor
+      ? buildSoftAuroraGlow(entry.projectKey, singleSessionColor, entry.hasActiveRoute)
+      : null;
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      title={
+        entry.activeThreads[0]
+          ? `${entry.displayName} — ${entry.activeThreads[0].title} (right-click for options)`
+          : `${entry.displayName} — Start new session (right-click for options)`
+      }
+      style={
+        projectAurora
+          ? {
+              backgroundColor: "var(--card)",
+              boxShadow: projectAurora.boxShadow,
+            }
+          : undefined
+      }
+      className={cn(
+        "relative flex size-20 cursor-pointer items-center justify-center rounded-[22px] transition-all hover:scale-[1.03]",
+        !hasImageIcon && "bg-card/85 shadow-xs hover:bg-secondary/90",
+        !hasImageIcon && !projectAurora && entry.hasActiveRoute && "ring-2 ring-primary/60",
+      )}
+    >
+      {projectAurora ? (
+        <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+          <span
+            aria-hidden="true"
+            style={{ background: projectAurora.background }}
+            className={cn(
+              "absolute inset-0 rounded-[inherit]",
+              entry.workingCount > 0 && "ember-aurora-working",
+            )}
+          />
+        </span>
+      ) : null}
+      <span
+        className={cn(
+          "relative z-10",
+          hasImageIcon ? "block size-full" : "flex items-center justify-center",
+        )}
+      >
+        <ProjectAppIconGlyph
+          entry={entry}
+          blobConfig={blobConfig}
+          blobStyle={blobStyle}
+          variant="grid"
+          fullBleed={hasImageIcon}
+        />
+      </span>
+      {entry.unreadCount > 0 ? (
+        <span
+          aria-label={`${entry.unreadCount} unread`}
+          className="absolute -top-1 -right-1 z-20 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10.5px] font-semibold leading-none text-white shadow-sm"
+        >
+          {entry.unreadCount}
+        </span>
+      ) : entry.workingCount > 0 ? (
+        <span className="absolute right-0 bottom-0 z-20 size-3 rounded-full bg-emerald-400 ring-2 ring-sidebar" />
+      ) : null}
     </button>
   );
 }
@@ -445,37 +674,6 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
     });
   };
 
-  const renderAppIcon = (entry: ProjectAppEntry, size: "sm" | "md") => {
-    const blobCfg = blobConfigs[entry.projectKey];
-    if (blobCfg) {
-      const baseSeed = entry.activeThreads[0]?.id ?? entry.projectKey;
-      const seed = blobCfg.seedIndex === 0 ? baseSeed : `${baseSeed}:${blobCfg.seedIndex}`;
-      const base = seedIdentity(seed);
-      const validHex =
-        blobCfg.color && /^#[0-9a-f]{6}$/i.test(blobCfg.color) ? blobCfg.color : undefined;
-      const identity = validHex ? { ...base, color: validHex } : base;
-      return (
-        <Blob
-          style={blobCfg.style}
-          seed={seed}
-          identity={identity}
-          size={size === "sm" ? 34 : 56}
-          mood={entry.workingCount > 0 ? "thinking" : "idle"}
-        />
-      );
-    }
-    return (
-      <ProjectFavicon
-        project={entry.project}
-        className={
-          size === "sm"
-            ? "size-8 rounded-[8px] object-cover"
-            : "size-13 rounded-[14px] object-cover"
-        }
-      />
-    );
-  };
-
   const multiOrderKey = multiActiveProjects.map((e) => e.projectKey).join("|");
   const gridOrderKey = appGridEntries
     .map((e) => (e.kind === "project" ? e.projectKey : e.key))
@@ -507,61 +705,12 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
               >
                 {/* Project App Header */}
                 <div className="group/appheader flex items-center gap-2.5 px-0.5">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenProjectApp(entry)}
-                    style={
-                      entry.workingCount > 0
-                        ? {
-                            backgroundColor: "var(--card)",
-                            boxShadow: buildSoftAuroraGlow(
-                              entry.projectKey,
-                              blobConfigs[entry.projectKey]?.color ||
-                                emberThreadBlobColor(
-                                  entry.activeThreads[0]?.id ?? entry.projectKey,
-                                  blobStyle,
-                                ),
-                              true,
-                            ).boxShadow,
-                          }
-                        : undefined
-                    }
-                    className="relative flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-[14px] bg-secondary/80 shadow-xs transition-transform hover:scale-[1.03]"
-                    title={`${entry.displayName} (right-click for icon options)`}
-                  >
-                    {entry.workingCount > 0 ? (
-                      <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
-                        <span
-                          aria-hidden="true"
-                          style={{
-                            background: buildSoftAuroraGlow(
-                              entry.projectKey,
-                              blobConfigs[entry.projectKey]?.color ||
-                                emberThreadBlobColor(
-                                  entry.activeThreads[0]?.id ?? entry.projectKey,
-                                  blobStyle,
-                                ),
-                              true,
-                            ).background,
-                          }}
-                          className="ember-aurora-working absolute inset-0 rounded-[inherit]"
-                        />
-                      </span>
-                    ) : null}
-                    <span className="relative z-10 flex items-center justify-center">
-                      {renderAppIcon(entry, "sm")}
-                    </span>
-                    {entry.unreadCount > 0 ? (
-                      <span
-                        aria-label={`${entry.unreadCount} unread`}
-                        className="absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white shadow-xs"
-                      >
-                        {entry.unreadCount}
-                      </span>
-                    ) : entry.workingCount > 0 ? (
-                      <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-emerald-400 ring-2 ring-sidebar" />
-                    ) : null}
-                  </button>
+                  <ProjectHeaderAppIconButton
+                    entry={entry}
+                    blobConfig={blobConfigs[entry.projectKey]}
+                    blobStyle={blobStyle}
+                    onOpen={() => handleOpenProjectApp(entry)}
+                  />
 
                   {renamingKey === entry.projectKey ? (
                     <input
@@ -837,15 +986,6 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
               );
             }
 
-            const singleSessionColor =
-              entry.activeThreads.length === 1
-                ? blobConfigs[entry.projectKey]?.color ||
-                  emberThreadBlobColor(entry.activeThreads[0]!.id, blobStyle)
-                : null;
-            const projectAurora = singleSessionColor
-              ? buildSoftAuroraGlow(entry.projectKey, singleSessionColor, entry.hasActiveRoute)
-              : null;
-
             return (
               <div
                 key={entry.projectKey}
@@ -853,53 +993,12 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                 onContextMenu={(event) => handleProjectContextMenu(entry, event)}
                 className="group/apptile relative flex flex-col items-center gap-1.5"
               >
-                <button
-                  type="button"
-                  onClick={() => handleOpenProjectApp(entry)}
-                  title={
-                    entry.activeThreads[0]
-                      ? `${entry.displayName} — ${entry.activeThreads[0].title} (right-click for options)`
-                      : `${entry.displayName} — Start new session (right-click for options)`
-                  }
-                  style={
-                    projectAurora
-                      ? {
-                          backgroundColor: "var(--card)",
-                          boxShadow: projectAurora.boxShadow,
-                        }
-                      : undefined
-                  }
-                  className={cn(
-                    "relative flex size-20 cursor-pointer items-center justify-center rounded-[22px] bg-card/85 shadow-xs transition-all hover:scale-[1.03] hover:bg-secondary/90",
-                    !projectAurora && entry.hasActiveRoute && "ring-2 ring-primary/60",
-                  )}
-                >
-                  {projectAurora ? (
-                    <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
-                      <span
-                        aria-hidden="true"
-                        style={{ background: projectAurora.background }}
-                        className={cn(
-                          "absolute inset-0 rounded-[inherit]",
-                          entry.workingCount > 0 && "ember-aurora-working",
-                        )}
-                      />
-                    </span>
-                  ) : null}
-                  <span className="relative z-10 flex items-center justify-center">
-                    {renderAppIcon(entry, "md")}
-                  </span>
-                  {entry.unreadCount > 0 ? (
-                    <span
-                      aria-label={`${entry.unreadCount} unread`}
-                      className="absolute -top-1 -right-1 z-20 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10.5px] font-semibold leading-none text-white shadow-sm"
-                    >
-                      {entry.unreadCount}
-                    </span>
-                  ) : entry.workingCount > 0 ? (
-                    <span className="absolute right-0 bottom-0 z-20 size-3 rounded-full bg-emerald-400 ring-2 ring-sidebar" />
-                  ) : null}
-                </button>
+                <ProjectGridAppIconButton
+                  entry={entry}
+                  blobConfig={blobConfigs[entry.projectKey]}
+                  blobStyle={blobStyle}
+                  onOpen={() => handleOpenProjectApp(entry)}
+                />
 
                 {/* Quick + button on hover (top-left so it never overlaps unread/running badges) */}
                 <button
