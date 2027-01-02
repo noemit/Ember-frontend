@@ -3230,6 +3230,9 @@ export default function ChatView(props: ChatViewProps) {
     onOpenProviderSetup: (instanceId) =>
       void navigate({ to: "/settings/providers", search: { environmentId, instanceId } }),
   });
+  const extensionStatusBanner = extensionStatusBannerItem(
+    deriveProviderExtensionStatuses(serverProjection),
+  );
   const composerBannerItems = (() => {
     const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
     const fallbackSelection = draftFallback?.selection;
@@ -3285,10 +3288,6 @@ export default function ChatView(props: ChatViewProps) {
       codexCliNotice === null || limitRecoveryBanner !== null || activePendingApproval !== null
         ? []
         : [codexCliNotice];
-    const extensionStatusBanner = extensionStatusBannerItem(
-      deriveProviderExtensionStatuses(serverProjection),
-    );
-    const extensionStatusItems = extensionStatusBanner === null ? [] : [extensionStatusBanner];
     const usageLimitsItems = usageLimitsBanner === null ? [] : [usageLimitsBanner];
     const projectCloneItems = projectCloneBannerItem === null ? [] : [projectCloneBannerItem];
     // An approval's feedback goes to that approval; the armed session waits for the next message.
@@ -3310,7 +3309,6 @@ export default function ChatView(props: ChatViewProps) {
         ...feedbackBannerItems,
         ...fallbackItems,
         ...limitRecoveryItems,
-        ...extensionStatusItems,
         ...usageLimitsItems,
         ...projectCloneItems,
         ...freshSessionItems,
@@ -3324,7 +3322,6 @@ export default function ChatView(props: ChatViewProps) {
       ...feedbackBannerItems,
       ...fallbackItems,
       ...limitRecoveryItems,
-      ...extensionStatusItems,
       ...usageLimitsItems,
       ...projectCloneItems,
       ...freshSessionItems,
@@ -4298,6 +4295,25 @@ export default function ChatView(props: ChatViewProps) {
             />
           </header>
         )}
+
+        {!embedded && extensionStatusBanner !== null ? (
+          <div
+            data-extension-status-bar="true"
+            className={cn(
+              "flex shrink-0 items-center gap-1.5 pb-1 text-[11px] leading-4 text-muted-foreground",
+              isElectron
+                ? "px-3 sm:px-5"
+                : "pl-(--workspace-gutter-start) pr-(--workspace-gutter-end)",
+            )}
+          >
+            <span className="flex size-3.5 shrink-0 items-center justify-center text-[10px] leading-none text-muted-foreground/80">
+              {extensionStatusBanner.icon}
+            </span>
+            <div className="min-w-0 flex-1 truncate [&>output]:truncate">
+              {extensionStatusBanner.title}
+            </div>
+          </div>
+        ) : null}
 
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <ThreadFindCanvas
