@@ -13,6 +13,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent 
 import { createPortal } from "react-dom";
 
 import { ProjectFavicon } from "../components/ProjectFavicon";
+import { useEnvironmentIdentities } from "../state/environments";
 import { projectFaviconUrlAtom } from "../state/assets";
 import { resolveThreadLastVisitedAt } from "../components/Sidebar.logic";
 import { RelativeTimeLabel } from "../components/sidebar/SidebarThreadRow";
@@ -28,6 +29,7 @@ import {
   useEmberBlobStyle,
   type EmberBlobStyle,
 } from "./EmberThreadBlob";
+import { useDefaultDeviceId } from "./devicePrefsStore";
 import { setManualThreadUnread, useManualUnreadThreads } from "./manualUnreadStore";
 import {
   setProjectAppBlobConfig,
@@ -337,6 +339,20 @@ function ProjectGridAppIconButton({
   );
 }
 
+function DeviceChip({ label, className }: { readonly label: string; readonly className?: string }) {
+  return (
+    <span
+      title={label}
+      className={cn(
+        "inline-flex max-w-full items-center truncate rounded-full bg-foreground/10 px-1.5 py-0.5 text-[9px] font-medium leading-none text-sidebar-muted-foreground",
+        className,
+      )}
+    >
+      {label}
+    </span>
+  );
+}
+
 export interface EmberProjectAppsRailProps {
   readonly projects: readonly EnvironmentProject[];
   readonly activeThreads: readonly EnvironmentThreadShell[];
@@ -459,6 +475,19 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
   const blobConfigs = useProjectAppBlobConfigs();
   const customNames = useProjectAppCustomNames();
   const blobStyle = useEmberBlobStyle();
+  const environments = useEnvironmentIdentities();
+  const defaultDeviceId = useDefaultDeviceId();
+  const environmentLabelById = useMemo<ReadonlyMap<string, string>>(
+    () =>
+      new Map(
+        environments.map((environment) => [String(environment.environmentId), environment.label]),
+      ),
+    [environments],
+  );
+  const deviceChipLabelFor = (environmentId: string): string | null => {
+    if (defaultDeviceId === String(environmentId)) return null;
+    return environmentLabelById.get(String(environmentId)) ?? String(environmentId);
+  };
   const [expandedProjects, setExpandedProjects] = useState<ReadonlySet<string>>(() => new Set());
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [renamingKey, setRenamingKey] = useState<string | null>(null);
@@ -740,9 +769,17 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                       <div className="truncate text-[12.5px] font-semibold text-sidebar-foreground">
                         {entry.displayName}
                       </div>
-                      <div className="text-[10.5px] text-sidebar-muted-foreground">
-                        {entry.activeThreads.length} active
-                        {entry.workingCount > 0 ? ` · ${entry.workingCount} running` : ""}
+                      <div className="flex min-w-0 items-center gap-1.5 text-[10.5px] text-sidebar-muted-foreground">
+                        <span className="truncate">
+                          {entry.activeThreads.length} active
+                          {entry.workingCount > 0 ? ` · ${entry.workingCount} running` : ""}
+                        </span>
+                        {(() => {
+                          const deviceLabel = deviceChipLabelFor(entry.project.environmentId);
+                          return deviceLabel ? (
+                            <DeviceChip label={deviceLabel} className="max-w-20 shrink-0" />
+                          ) : null;
+                        })()}
                       </div>
                     </button>
                   )}
@@ -982,6 +1019,10 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                   <span className="w-full truncate px-1 text-center text-[11px] leading-tight text-sidebar-foreground/85">
                     {entry.displayName}
                   </span>
+                  {(() => {
+                    const deviceLabel = deviceChipLabelFor(entry.thread.environmentId);
+                    return deviceLabel ? <DeviceChip label={deviceLabel} className="max-w-full" /> : null;
+                  })()}
                 </div>
               );
             }
@@ -1040,6 +1081,10 @@ export function EmberProjectAppsRail(props: EmberProjectAppsRailProps) {
                     {entry.displayName}
                   </span>
                 )}
+                {(() => {
+                  const deviceLabel = deviceChipLabelFor(entry.project.environmentId);
+                  return deviceLabel ? <DeviceChip label={deviceLabel} className="max-w-full" /> : null;
+                })()}
               </div>
             );
           })}

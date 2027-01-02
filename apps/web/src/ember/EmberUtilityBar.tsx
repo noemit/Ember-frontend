@@ -1,7 +1,9 @@
 import { CopyIcon, DownloadIcon, GemIcon, PaletteIcon, SparklesIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { cn } from "~/lib/utils";
+import { useEnvironmentIdentities } from "../state/environments";
 import { EmberDockIconPicker } from "./EmberDockIconPicker";
+import { setDefaultDeviceId, useDefaultDeviceId } from "./devicePrefsStore";
 import {
   EMBER_BLOB_STYLES,
   setEmberBlobStyle,
@@ -22,6 +24,8 @@ import {
 export function EmberUtilityBar() {
   const ratings = usePromptRatings();
   const blobStyle = useEmberBlobStyle();
+  const environments = useEnvironmentIdentities();
+  const defaultDeviceId = useDefaultDeviceId();
   const [paletteId, setPaletteId] = useState<EmberPaletteId>(() => readEmberPaletteId());
   const [panel, setPanel] = useState<"none" | "ratings" | "look">("none");
   const [showDockPicker, setShowDockPicker] = useState(false);
@@ -132,7 +136,7 @@ export function EmberUtilityBar() {
       ) : null}
 
       {panel === "look" ? (
-        <div className="absolute right-2 bottom-11 left-2 z-50 flex flex-col gap-2.5 rounded-xl bg-popover p-3 shadow-xl ring-1 ring-foreground/8">
+        <div className="absolute right-2 bottom-11 left-2 z-50 flex max-h-[70vh] flex-col gap-2.5 overflow-y-auto rounded-xl bg-popover p-3 shadow-xl ring-1 ring-foreground/8">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-foreground">Ember Look</span>
             <button
@@ -186,6 +190,44 @@ export function EmberUtilityBar() {
                 </button>
               ))}
             </div>
+          </div>
+          <div>
+            <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Default device
+            </div>
+            <div className="grid grid-cols-2 gap-1">
+              <button
+                type="button"
+                onClick={() => setDefaultDeviceId(null)}
+                className={cn(
+                  "cursor-pointer truncate rounded-lg px-2 py-1 text-left text-[11px] transition-colors",
+                  defaultDeviceId === null
+                    ? "bg-primary/20 font-medium text-foreground"
+                    : "bg-secondary/60 text-muted-foreground hover:text-foreground",
+                )}
+              >
+                Show on all
+              </button>
+              {environments.map((environment) => (
+                <button
+                  key={environment.environmentId}
+                  type="button"
+                  title={environment.label}
+                  onClick={() => setDefaultDeviceId(environment.environmentId)}
+                  className={cn(
+                    "cursor-pointer truncate rounded-lg px-2 py-1 text-left text-[11px] transition-colors",
+                    defaultDeviceId === environment.environmentId
+                      ? "bg-primary/20 font-medium text-foreground"
+                      : "bg-secondary/60 text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {environment.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+              Device chips only show on apps from other machines.
+            </p>
           </div>
           <div>
             <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
