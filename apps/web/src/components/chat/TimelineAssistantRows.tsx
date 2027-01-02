@@ -39,7 +39,7 @@ import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../times
 import { readEnvironmentThreadsWithFamily, readThreadTurnItems } from "../../state/entities";
 import { useV2ItemSupport } from "../../state/v2ItemSupport";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
-import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading } from "./TimelineRowParts";
+import { MESSAGE_HEADING_LEVEL, MessageAuthorHeading, RelativeMessageTime } from "./TimelineRowParts";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
@@ -261,7 +261,6 @@ export function AssistantMetaTimelineRow({
         message={row.message}
         showCopyButton={row.showAssistantCopyButton}
         copyStreaming={row.assistantCopyStreaming}
-        alwaysVisible
       />
     </div>
   );
@@ -273,61 +272,62 @@ function AssistantMessageMeta({
   message,
   showCopyButton,
   copyStreaming,
-  alwaysVisible = false,
 }: {
   className?: string;
   projectedItem?: Extract<TimelineRow, { kind: "message" }>["projectedItem"];
   message: ChatMessage;
   showCopyButton: boolean;
   copyStreaming: boolean;
-  alwaysVisible?: boolean;
 }) {
   const ctx = use(TimelineRowCtx);
   const m = useMessages();
 
   return (
-    <div
-      className={cn(
-        "flex items-center gap-2 text-xs tabular-nums transition-opacity duration-200",
-        alwaysVisible
-          ? "opacity-100"
-          : "opacity-0 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/assistant:opacity-100 has-[[aria-describedby]]:opacity-100",
-        className,
-      )}
-    >
-      {projectedItem && projectedItem.item.status !== "completed" ? (
-        <AssistantStatusBadge status={projectedItem.item.status} />
-      ) : null}
-      <AssistantCopyButton
-        message={message}
-        showCopyButton={showCopyButton}
-        streaming={copyStreaming}
+    <div className={cn("grid items-center text-xs tabular-nums", className)}>
+      <RelativeMessageTime
+        timestamp={message.updatedAt}
+        className="col-start-1 row-start-1 transition-opacity duration-200 group-hover/assistant:opacity-0 group-focus-within/assistant:opacity-0 group-has-[[aria-describedby]]/assistant:opacity-0 pointer-coarse:opacity-0"
       />
-      {projectedItem?.item.type === "assistant_message" ? (
-        <AssistantForkButton projectedItem={projectedItem} />
-      ) : null}
-      {!message.streaming && projectedItem ? (
-        <AssistantReplyButton message={message} itemId={projectedItem.sourceItemId} />
-      ) : null}
-      {!copyStreaming && message.text?.trim() && (
-        <ReadAloudButton
-          id={`${ctx.routeThreadKey}:${message.id}`}
-          text={message.text}
-          environmentId={ctx.activeThreadEnvironmentId}
-          windowsDrivePaths={ctx.windowsDrivePaths}
+      <div
+        className={cn(
+          "col-start-1 row-start-1 flex items-center gap-2 transition-opacity duration-200",
+          "opacity-0 pointer-coarse:opacity-100 focus-within:opacity-100 group-hover/assistant:opacity-100 has-[[aria-describedby]]:opacity-100",
+        )}
+      >
+        {projectedItem && projectedItem.item.status !== "completed" ? (
+          <AssistantStatusBadge status={projectedItem.item.status} />
+        ) : null}
+        <AssistantCopyButton
+          message={message}
+          showCopyButton={showCopyButton}
+          streaming={copyStreaming}
         />
-      )}
-      {!message.streaming && (
-        <TurnRatingBar threadId={ctx.threadRef?.threadId ?? null} messageId={message.id} />
-      )}
-      {!message.streaming && (
-        <SharedTooltipTrigger
-          render={<p className="text-muted-foreground text-xs tabular-nums" />}
-          label={formatChatTimestampTooltip(message.updatedAt, ctx.timestampFormat, m)}
-        >
-          {formatDayAwareTimestamp(message.updatedAt, ctx.timestampFormat, undefined, undefined, m)}
-        </SharedTooltipTrigger>
-      )}
+        {projectedItem?.item.type === "assistant_message" ? (
+          <AssistantForkButton projectedItem={projectedItem} />
+        ) : null}
+        {!message.streaming && projectedItem ? (
+          <AssistantReplyButton message={message} itemId={projectedItem.sourceItemId} />
+        ) : null}
+        {!copyStreaming && message.text?.trim() && (
+          <ReadAloudButton
+            id={`${ctx.routeThreadKey}:${message.id}`}
+            text={message.text}
+            environmentId={ctx.activeThreadEnvironmentId}
+            windowsDrivePaths={ctx.windowsDrivePaths}
+          />
+        )}
+        {!message.streaming && (
+          <TurnRatingBar threadId={ctx.threadRef?.threadId ?? null} messageId={message.id} />
+        )}
+        {!message.streaming && (
+          <SharedTooltipTrigger
+            render={<p className="text-muted-foreground text-xs tabular-nums" />}
+            label={formatChatTimestampTooltip(message.updatedAt, ctx.timestampFormat, m)}
+          >
+            {formatDayAwareTimestamp(message.updatedAt, ctx.timestampFormat, undefined, undefined, m)}
+          </SharedTooltipTrigger>
+        )}
+      </div>
     </div>
   );
 }

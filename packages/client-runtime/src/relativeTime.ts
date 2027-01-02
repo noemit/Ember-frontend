@@ -80,6 +80,27 @@ function phraseLabel({ unit, count }: ElapsedUnit, resolve: M): string {
   }
 }
 
+/** Long-form elapsed label for message metadata: "3 minutes ago", "2 hours ago". */
+export function formatRelativeElapsedLong(elapsedMs: number, resolve: M): string {
+  const elapsed = elapsedUnit(elapsedMs);
+  switch (elapsed.unit) {
+    case "now":
+      return resolve(msg("just now"));
+    case "minutes":
+      return elapsed.count === 1
+        ? resolve(msg`1 minute ago`)
+        : resolve(msg`${{ count: elapsed.count }} minutes ago`);
+    case "hours":
+      return elapsed.count === 1
+        ? resolve(msg`1 hour ago`)
+        : resolve(msg`${{ count: elapsed.count }} hours ago`);
+    case "days":
+      return elapsed.count === 1
+        ? resolve(msg`1 day ago`)
+        : resolve(msg`${{ count: elapsed.count }} days ago`);
+  }
+}
+
 export function formatRelativeElapsed(elapsedMs: number, resolve: M): RelativeTimeParts {
   const elapsed = elapsedUnit(elapsedMs);
   const label = phraseLabel(elapsed, resolve);

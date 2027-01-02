@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 
 import {
   formatRelativeElapsed,
+  formatRelativeElapsedLong,
   msUntilRelativeTimeChange,
   relativeTimeElapsedMs,
   type RelativeTimeParts,
@@ -11,7 +12,7 @@ import {
 export type RelativeTimeState =
   | { status: "missing" }
   | { status: "invalid" }
-  | ({ status: "relative" } & RelativeTimeParts);
+  | ({ status: "relative"; longLabel: string; elapsedMs: number } & RelativeTimeParts);
 
 export function useRelativeTimeState(isoDate: string | null): RelativeTimeState {
   const resolve = useMessages();
@@ -34,5 +35,10 @@ export function useRelativeTimeState(isoDate: string | null): RelativeTimeState 
 
   if (isoDate === null) return { status: "missing" };
   if (elapsedMs === null) return { status: "invalid" };
-  return { status: "relative", ...formatRelativeElapsed(elapsedMs, resolve) };
+  return {
+    status: "relative",
+    elapsedMs,
+    longLabel: formatRelativeElapsedLong(elapsedMs, resolve),
+    ...formatRelativeElapsed(elapsedMs, resolve),
+  };
 }

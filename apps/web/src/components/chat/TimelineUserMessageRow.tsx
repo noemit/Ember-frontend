@@ -103,7 +103,7 @@ import {
   MessageAuthorHeading,
   OwnerMessageAuthorContext,
   TimelineRowTimestamp,
-} from "./TimelineRowParts";
+  RelativeMessageTime } from "./TimelineRowParts";
 import { loneVideoFrame } from "@t3tools/client-runtime/lone-video-frame";
 import { linkPastedSecretReferences } from "@t3tools/client-runtime/secret-request";
 import { SavedSecretChip } from "./SavedSecretChip";
@@ -1181,11 +1181,23 @@ function UserTimelineRow({
         className={cn(
           "flex justify-end",
           note ? "max-w-full shrink-0" : "w-full max-w-[80%] pe-1",
-          floatActions && "@min-[37rem]:hidden",
-          ACTIONS_REVEAL_CLASS_NAME,
         )}
       >
-        {messageActions}
+        <div className="grid items-center text-xs tabular-nums">
+          <RelativeMessageTime
+            timestamp={row.message.createdAt}
+            className="col-start-1 row-start-1 justify-self-end transition-opacity duration-200 group-hover:opacity-0 group-focus-within:opacity-0 group-has-[[aria-describedby]]:opacity-0 pointer-coarse:opacity-0"
+          />
+          <div
+            className={cn(
+              "col-start-1 row-start-1 flex justify-end",
+              floatActions && "@min-[37rem]:hidden",
+              ACTIONS_REVEAL_CLASS_NAME,
+            )}
+          >
+            {messageActions}
+          </div>
+        </div>
       </div>
     ) : null;
   return (

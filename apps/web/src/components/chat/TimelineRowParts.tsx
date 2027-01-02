@@ -1,5 +1,6 @@
 import { useMessages } from "gt-react";
 import { createContext, type ReactNode } from "react";
+import { useRelativeTimeState } from "../../hooks/useRelativeTimeState";
 import { cn } from "~/lib/utils";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
@@ -43,6 +44,20 @@ export function TimelineRowTimestamp({
       {formatDayAwareTimestamp(createdAt, timestampFormat, undefined, undefined, m)}
     </SharedTooltipTrigger>
   );
+}
+
+
+/** Relative message age shown at rest; hidden for messages under a minute old. */
+export function RelativeMessageTime({
+  timestamp,
+  className,
+}: {
+  readonly timestamp: string;
+  readonly className?: string;
+}) {
+  const relative = useRelativeTimeState(timestamp);
+  if (relative.status !== "relative" || relative.elapsedMs < 60_000) return null;
+  return <span className={cn("text-muted-foreground text-xs tabular-nums", className)}>{relative.longLabel}</span>;
 }
 
 export function ActivityShimmerOverlay({
